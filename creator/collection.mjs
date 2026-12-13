@@ -26,6 +26,7 @@ const meta=z.object({
   title:z.string().trim().min(1).max(160),views:z.number().int().nonnegative().optional(),
   duration:z.number().positive().max(86400).optional(),format:z.string().max(60).optional(),
   recit:z.string().max(45).optional(),theme:z.string().max(100).optional(),angle:z.string().max(400).optional(),
+  structured:z.boolean().optional(),editorial:z.boolean().optional(),translation:z.string().max(20000).optional(),targetSeconds:z.number().positive().max(180).optional(),
   scripts:z.array(z.string().trim().min(1).max(2000)).length(3).optional(),
   transcript:z.string().max(20000).default(''),warnings:z.array(z.string().max(240)).max(8).default([]),
   video:z.boolean().default(false),frame:z.boolean().default(false),scene:key.optional()
@@ -62,6 +63,14 @@ export function collect(db,input){
         ON CONFLICT(source) DO UPDATE SET job=excluded.job,state='pending',objective=excluded.objective,product=excluded.product,updated=excluded.updated`)
         .run(source,id(),opts.objective,opts.product||a.product,now());
     }
+    if(input.adaptation){
+      check(ids.size===1&&opts.retry,'Enregistre une seule adaptation à la fois.');
+      const p=production(db,source);
+      const result=meta.parse({...input.adaptation,title:s.title,video:!!input.adaptation.video,frame:false});
+      check(result.translation&&result.scripts&&result.transcript,'Adaptation incomplète.');
+      db.prepare('UPDATE sources SET transcript=? WHERE id=?').run(result.transcript,source);
+      finish(db,source,{job:p.job,result});
+    }
     if(!opts.day) continue;
     const prior=db.prepare("SELECT id FROM tasks WHERE evidence=? AND planKey LIKE 'video/%' AND status='open'").get(source);
     if(prior)continue;
@@ -97,7 +106,7 @@ export function finish(db,source,input){
 }
 export function summary(db){
   return db.prepare('SELECT * FROM productions ORDER BY updated DESC').all().map(row=>{
-    const {scripts,...rest}=JSON.parse(row.result);
+    const {scripts,translation,...rest}=JSON.parse(row.result);
     return {...row,result:undefined,...rest,hasScripts:!!scripts};
   });
 }

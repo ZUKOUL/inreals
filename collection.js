@@ -137,7 +137,8 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
         ${d.transcript?'<details><summary>Transcription originale</summary><p>'+esc(d.transcript)+'</p></details>':''}
         ${p&&p.state!=='pending'?'<details data-tags><summary>'+esc([r.format||'Classer cette vidéo',r.theme,r.recit].filter(Boolean).join(' · '))+'</summary><select aria-label="Format visuel">'+['Face caméra','Sans visage','Capture d’écran','Animation','Diaporama','À vérifier'].map(f=>option(f,f,r.format||'À vérifier')).join('')+'</select><input aria-label="Thème" maxlength="100" placeholder="Thème" value="'+esc(r.theme||'')+'">'+btn('tags','Enregistrer le classement')+'</details>':''}
         ${r.angle?'<p>'+esc(r.angle)+'</p>':''}
-        ${(r.scripts||[]).map((text,i)=>`<details ${!i?'open':''}><summary>${['Version principale','Autre accroche','Version courte'][i]}</summary><div data-version="${i}"><p>${esc(text)}</p>${btn('copy','Copier')}${p.state==='pending'?'':btn('rewrite','Modifier')}</div></details>`).join('')}
+        ${r.translation?'<details><summary>Traduction française</summary><p>'+esc(r.translation)+'</p></details>':''}
+        ${(r.scripts||[]).map((text,i)=>`<details ${!i?'open':''}><summary>${'Version '+(i+1)}</summary><div data-version="${i}"><p>${esc(text)}</p>${btn('copy','Copier')}${p.state==='pending'?'':btn('rewrite','Modifier')}</div></details>`).join('')}
         <div data-render></div>
         ${node.closest('.lib-detail')&&p?.state!=='pending'?btn('retry',p?'Relancer sur le Mac':'Préparer sur le Mac')+btn('edit','Modifier la source'):''}`;
       if(r.video)display(node.querySelector('video'),'video',s.avatar,s.id);

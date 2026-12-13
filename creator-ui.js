@@ -341,7 +341,7 @@ window.shopwayCreator = function ({
       </details>
       <button type="button" class="cr-text" data-audio hidden>Transcrire l’audio avec Supadata</button>
       ${live?select('Mode','mode','demo',[['demo','Exemples · 0 €'],['live',models.join(' → ')+' · '+euros(reserve)+' max. estimés']]):''}
-      <div class="st-footer"><button type="button" class="ws-button ws-button--secondary" data-prepare hidden>Ajouter à la collection et adapter</button></div>
+
       <details class="st-more"><summary>Autres options</summary><div class="st-footer"><button type="button" data-keep class="ws-button ws-button--secondary">Enregistrer</button><button type="submit" class="ws-button ws-button--primary">${live?'Créer trois scripts':'Voir trois scripts de démo'} ${icon('arrow-up-right')}</button></div>
       <small>${live?'Vérifie le mode choisi avant de continuer.':'Le mode démo montre des exemples sans analyser la vidéo.'}</small></details>
       </div>`;
@@ -352,7 +352,16 @@ window.shopwayCreator = function ({
         <button type="button" class="ws-button ws-button--primary" data-listen>Transcrire la vidéo</button>
         <div data-meter hidden><progress max="100" value="0" aria-label="Progression de la transcription"></progress><b>0 %</b></div>
         <div class="st-meta" role="status" aria-live="polite"></div><p role="alert" hidden></p>
-        <section class="st-read" hidden><strong>Transcription originale</strong> <button type="button" class="cr-text" data-copy-text>Copier</button><p></p></section>
+        <section class="st-read" hidden><strong>Transcription originale</strong> <button type="button" class="cr-text" data-copy-text>Copier</button>
+          <p contenteditable="plaintext-only" role="textbox" aria-label="Corriger la transcription" aria-multiline="true"></p>
+          <small>Corrige le texte ici avant de lancer l’adaptation.</small></section>
+        <section class="st-adapt" hidden>
+          <small data-target></small>
+          <button type="button" class="ws-button ws-button--primary" data-adapt>Adapter à ma niche</button>
+          <small data-adapt-status role="status"></small>
+          <div data-versions></div>
+          <button type="button" class="ws-button ws-button--secondary" data-prepare hidden>Ajouter à la collection</button>
+        </section>
         <div class="st-origin">
           <label class="st-drop">${icon('folder')}<span>Importer une vidéo</span><input type="file" name="file" accept="video/mp4,video/quicktime" aria-label="Importer une vidéo"></label>
           <button type="button" class="cr-text" data-text>Coller du texte</button>
@@ -369,10 +378,10 @@ window.shopwayCreator = function ({
       const r=response.result||response;
       const text=r.transcript;
       const area=d.form.elements.transcript;
-      if(text&&!d.form.querySelector('[data-meter]:not([hidden])')){
+      if(text&&!area.dataset.edited&&!d.form.querySelector('[data-meter]:not([hidden])')){
         d.form.querySelector('.st-read').hidden=false;
         d.form.querySelector('.st-read p').textContent=text;
-        if(!area.dataset.edited)area.value=text;
+        area.value=text;if(!d.adaptation){d.duration=r.duration;d.review();}
       }
       const note=d.form.querySelector('.st-meta');
       note.textContent=response.result?[r.scripts?'Transcription et trois scripts prêts':text?'Transcription prête':'Transcription indisponible',...(r.warnings||[])].join(' · '):
@@ -405,23 +414,90 @@ window.shopwayCreator = function ({
     const more=at('details');
     const step=at('.st-step');
     const fail=msg=>{at('[role=alert]').textContent=msg;at('[role=alert]').hidden=!msg;};
-    const disable=(busy)=>{for(const b of form.querySelectorAll('[data-prepare],[data-keep],[type=submit],[data-audio]'))b.disabled=busy;form.dataset.loading=String(busy);};
+    const disable=(busy)=>{for(const b of form.querySelectorAll('[data-adapt],[data-prepare],[data-keep],[type=submit],[data-audio]'))b.disabled=busy;form.dataset.loading=String(busy);};
     const prepare=at('[data-prepare]');
     let version=0,delay;
     const listen=at('[data-listen]'),meter=at('[data-meter]'),bar=meter.querySelector('progress');
     const read=at('.st-read');
+    const panel=at('.st-adapt'),adapt=at('[data-adapt]'),versions=at('[data-versions]');
+    const status=at('[data-adapt-status]');
+    const original=read.querySelector('p');
+    function resetAdaptation(){
+      draft.adaptation=null;
+      versions.replaceChildren();status.textContent='';
+      adapt.textContent='Adapter à ma niche';
+      prepare.hidden=true;
+      panel.hidden=!field('transcript').value.trim();
+      at('[data-target]').textContent=[data.avatars.find(a=>a.id===who).name,field('product').value,draft.duration?Math.round(draft.duration)+' s':'Durée estimée selon le texte'].join(' · ');
+    }
+    draft.review=resetAdaptation;
+    function showVersions(r){
+      draft.adaptation=r;
+      const block=(title,text,copy)=>`<article><strong>${esc(title)}</strong>
+        ${copy?'<button type="button" class="cr-text" data-copy-version>Copier</button>':''}<p>${esc(text)}</p></article>`;
+      versions.innerHTML=block('Traduction française de l’original',r.translation,true)+
+        block('Fil de la vidéo',r.angle,false)+
+        r.scripts.map((text,i)=>block('Version '+(i+1)+' · ≈ '+Math.round(text.trim().split(/\s+/).length/2.6)+' s',text,true)).join('')+
+        '<small>Durées estimées à 156 mots par minute. Vérifie le rythme à voix haute.</small>';
+      prepare.hidden=false;
+      adapt.textContent='Générer trois autres versions';
+      status.textContent=(r.editorial?'Trois versions éditoriales relues · ':r.structured?'Trame éditoriale et exemples sélectionnés par IA · ':'Trois versions générées · ')+Math.round(r.targetSeconds)+' s visées';
+    }
+    versions.onclick=async e=>{
+      if(!e.target.matches('[data-copy-version]'))return;
+      try{await navigator.clipboard.writeText(e.target.nextElementSibling.textContent);toast('Texte copié');}
+      catch{fail('Sélectionne le texte pour le copier.');}
+    };
+    original.oninput=()=>{
+      field('transcript').value=original.innerText;
+      field('transcript').dataset.edited='true';
+      changed();resetAdaptation();
+    };
+    adapt.onclick=async()=>{
+      const transcript=field('transcript').value.trim();
+      if(transcript.length<8||transcript.length>9000){fail('La transcription doit contenir entre 8 et 9 000 caractères.');return;}
+      const seq=++version,id=crypto.randomUUID(),start=Date.now();
+      const current=()=>seq===version&&valid();
+      clearTimeout(delay);fail('');changed();disable(true);listen.disabled=true;
+      const controls=[field('transcript'),field('objective'),field('product')];
+      const lock=value=>{controls.forEach(c=>c.disabled=value);original.contentEditable=value?'false':'plaintext-only';};
+      lock(true);
+      let stage='Préparation de la traduction';
+      const tick=()=>{if(current())status.textContent=stage+' · '+Math.floor((Date.now()-start)/1000)+' s';};
+      tick();const timer=setInterval(tick,1000);
+      draft.unlock=()=>{lock(false);clearInterval(timer);listen.disabled=false;disable(false);};
+      try{
+        const profile={...data.avatars.find(a=>a.id===who),product:field('product').value};
+        const notes=data.memories.filter(m=>m.avatar===who).sort((a,b)=>b.confidence-a.confidence).slice(0,8).map(({kind,body,confidence})=>({kind,body,confidence}));
+        let r=await library.mac('adapt',who,id,{profile,notes,regenerate:!!draft.adaptation,objective:field('objective').value,transcript,duration:draft.duration});
+        while(current()){
+          if(r.error)throw Error(r.error);
+          if(r.done){
+            if(!r.adaptation)throw Error('Aucune adaptation reçue.');
+            showVersions(r.adaptation);break;
+          }
+          stage=r.stage;tick();
+          if(Date.now()-start>490000)throw Error('Délai dépassé. Relance l’adaptation.');
+          await new Promise(resolve=>setTimeout(resolve,1300));
+          if(current())r=await library.mac('progress',who,id);
+        }
+      }catch(e){if(current())status.textContent='Adaptation interrompue · '+e.message;}
+      finally{clearInterval(timer);if(current()){draft.unlock();draft.unlock=null;}}
+    };
     const output=text=>{
       read.querySelector('p').textContent=text;
       read.hidden=false;
       field('transcript').value=text;
-      prepare.hidden=false;
+      resetAdaptation();
     };
     function clearResult(){
+      draft.unlock?.();draft.unlock=null;
+      draft.duration=draft.views=draft.previewId=undefined;
       draft.id='';
       read.hidden=meter.hidden=prepare.hidden=true;
       listen.disabled=false;
       listen.textContent='Transcrire la vidéo';
-      field('transcript').value='';
+      field('transcript').value='';resetAdaptation();
       delete field('transcript').dataset.edited;
       fail('');
     }
@@ -452,7 +528,7 @@ window.shopwayCreator = function ({
           if(r.error)throw Error(r.error);
           if(r.done){
             if(!r.text?.trim())throw Error('Aucun texte reçu.');
-            output(r.text);
+            draft.previewId=id;draft.duration=r.duration;draft.views=r.views;output(r.text);
             stage='Transcription prête';paint(100);
             listen.textContent='Transcrire à nouveau';
             return;
@@ -479,7 +555,8 @@ window.shopwayCreator = function ({
       const fd=new FormData(form);
       const file=selectedFile();
       const existing=sourceFor(fd.get('source'));
-      const args={avatar:who,product:fd.get('product'),objective:fd.get('objective')};
+      if(!draft.adaptation)throw Error('Adapte la transcription avant de l’enregistrer.');
+      const args={adaptation:{...draft.adaptation,video:!!file,duration:draft.duration,views:draft.views},avatar:who,product:fd.get('product'),objective:fd.get('objective')};
       let id;
       if(file){
         if(file.size>48*1048576)throw Error('48 Mo maximum sur le Mac.');
@@ -490,8 +567,12 @@ window.shopwayCreator = function ({
       }else if(existing&&!existing.url&&!fd.get('transcript'))id=existing.id;
       else id=(await saveSource(fd,who,form)).id;
       if(seq!==version||!valid())return;
+      if(!file&&draft.previewId&&fd.get('url')){
+        const retained=await library.mac('retain',who,id,{previewId:draft.previewId,url:fd.get('url')});
+        args.adaptation.video=retained.video;
+      }
       draft.id=id;
-      note.textContent='Vidéo enregistrée · Connexion au moteur du Mac…';
+      note.textContent='Enregistrement des trois versions…';
       await library.add({...args,ids:[id],retry:!automatic});
       if(!valid()||seq!==version)return;
       prepare.dataset.autoId=id;
@@ -501,15 +582,24 @@ window.shopwayCreator = function ({
         const saved=await api('production/'+id);
         report(who,id,{result:{...saved.result,transcript:saved.transcript}});
       }
-      if(!automatic&&form.isConnected){toast('Ajouté à la collection');}
+      if(!automatic&&form.isConnected){
+        toast('Ajouté à la collection');
+        status.textContent=args.adaptation.video?'Vidéo et trois versions enregistrées':'Textes enregistrés sans copie de la vidéo';
+      }
     }
     prepare.onclick=async()=>{
       if(prepare.dataset.autoId){library.reset('library',prepare.dataset.autoId);draw();return;}
       if(!form.reportValidity())return;
       disable(true);
-      try{await prepareSource(version);}catch(e){fail(e.message);}finally{disable(false);}
+      const fixed=[field('url'),field('transcript'),field('file'),field('product'),field('objective'),listen,at('[data-paste]')];
+      const saving=prepareSource(version);
+      original.contentEditable='false';
+      fixed.forEach(c=>c.disabled=true);
+      try{await saving;}catch(e){fail(e.message);}finally{
+        fixed.forEach(c=>c.disabled=false);original.contentEditable='plaintext-only';disable(false);
+      }
     };
-    function changed(){delete prepare.dataset.autoId;prepare.textContent='Ajouter à la collection et adapter';}
+    function changed(){delete prepare.dataset.autoId;prepare.textContent='Ajouter à la collection';}
     for(const name of ['title','competitor','transcript','product','objective'])field(name).addEventListener('input',changed);
 
     function inspect(){
@@ -574,7 +664,8 @@ window.shopwayCreator = function ({
       if(!field('title').value)field('title').value=file.name.replace(/\.[^.]+$/,'').slice(0,160);
       note.textContent='Vidéo importée · '+(file.size/1048576).toFixed(1)+' Mo';
     };
-    field('transcript').addEventListener('input',()=>{prepare.hidden=!field('transcript').value.trim();});
+    field('transcript').addEventListener('input',()=>{original.textContent=field('transcript').value;read.hidden=!original.textContent;resetAdaptation();});
+    for(const n of ['product','objective'])field(n).addEventListener('input',resetAdaptation);
     form.ondragover=e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();form.classList.add('st-drag');}};
     form.ondragleave=()=>form.classList.remove('st-drag');
     form.ondrop=e=>{
@@ -592,7 +683,7 @@ window.shopwayCreator = function ({
           const r=await api('transcribe',{approved:true,url:field('url').value,job});
           if(seq!==version||!form.isConnected)return;
           if(r.transcript){
-            if(!field('transcript').dataset.edited)field('transcript').value=r.transcript;
+            if(!field('transcript').dataset.edited)output(r.transcript);
             more.open=true;note.textContent=r.truncated?'Transcription limitée à 20 000 caractères':'Transcription audio reçue';
             at('[data-audio]').hidden=true;return;
           }
@@ -616,13 +707,13 @@ window.shopwayCreator = function ({
       if(data.collection.some(p=>p.source===source.id)){
         prepare.dataset.autoId=source.id;prepare.textContent='Ouvrir dans la collection';
       }
-      draft.id=source.id;prepare.hidden=false;
+      draft.id=source.id;
       if(!prepare.dataset.autoId&&(source.modality==='link'||source.modality==='youtube'))inspect();
       if(prepare.dataset.autoId)api('production/'+source.id).then(p=>{
         if(p.state!=='pending')report(who,source.id,{result:{...p.result,transcript:p.transcript}});
       }).catch(e=>fail(e.message));
       if(source.modality==='text')api('sources/'+source.id).then(s=>{
-        if(form.isConnected&&!version&&!field('transcript').dataset.edited)field('transcript').value=s.transcript;
+        if(valid()&&!version&&!field('transcript').dataset.edited&&s.transcript)output(s.transcript);
       }).catch(e=>fail(e.message));
       if(source.modality==='file')note.textContent='Vidéo de la bibliothèque · '+source.title;
     }

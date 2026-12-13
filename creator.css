@@ -359,3 +359,10 @@
 .st-form [hidden]{display:none!important}
 .st-form [data-copy-text]{float:right}
 .st-form .st-footer:has([data-prepare][hidden]){display:none}
+.st-adapt:not([hidden]),.st-adapt [data-versions]{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.st-adapt article{padding:18px 0;border-top:1px solid var(--ws-border-strong);font-size:15px;line-height:1.55}
+.st-adapt article p{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ws-strong)}
+.st-adapt article button{float:right}
+.st-adapt small,.st-read small{color:var(--ws-muted);line-height:1.5}
+.st-read p[contenteditable]:focus{outline:2px solid #895bf2;outline-offset:4px;border-radius:4px}
+.st-adapt :empty:not(button){display:none}
