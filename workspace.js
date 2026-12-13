@@ -213,28 +213,34 @@
     </main>`;
   }
 
-  function shell(variant = 'shopway') {
-    if (variant === 'usage') return usageShell();
-    if (variant === 'rewards') return rewardsShell();
-    const nav = PAGES.map(([id, label, iconName]) => `${localCreator && id === 'dashboard' ? '<span class="cr-section">Commerce · Démo</span>' : ''}<button type="button" class="ws-nav-item" data-nav="${id}">
+  function sidebar() {
+    const nav = PAGES.filter(([id])=>!localCreator||id!=='settings').map(([id, label, iconName]) => `${localCreator && id === 'dashboard' ? '<span class="cr-section">Commerce · Démo</span>' : ''}<button type="button" class="ws-nav-item" data-nav="${id}">
       ${icon(iconName)}<span>${label}</span>
     </button>`).join('');
-    return `<main class="ws-app" data-shell="shopway">
+    return `
       <aside class="ws-sidebar" id="ws-sidebar" aria-label="Shopway navigation">
         <div class="ws-sidebar-head">
           <button class="ws-brand" type="button" data-nav="${localCreator ? 'today' : 'dashboard'}" aria-label="Shopway home" ><span class="ws-brand-mark">S</span><span>shopway</span></button>
           <button class="ws-icon-button ws-drawer-close" type="button" data-action="close-drawer" aria-label="Close navigation">${icon('plus')}</button>
         </div>
         <div class="dk-side"></div>
-        <label class="ws-side-search">${icon('search')}<input type="search" data-sidebar-search placeholder="Search menu" aria-label="Search navigation"></label>
+        <label class="ws-side-search">${icon('search')}<input type="search" data-sidebar-search placeholder="${localCreator?'Rechercher':'Search menu'}" aria-label="Rechercher dans le menu"></label>
         <nav class="ws-nav">${nav}</nav>
-        <div class="dk-foot"></div>
+        <div class="dk-foot">${localCreator?`<button type="button" class="ws-nav-item" data-nav="settings">${icon('settings')}<span>Paramètres</span></button>`:''}</div>
         <div class="ws-sidebar-foot">
           <div class="ws-plan"><span>Shopway Pro</span><small>Digital commerce workspace</small></div>
           <button type="button" class="ws-account" data-nav="settings"><span class="ws-avatar">SW</span><span><b>Shopway Store</b><small>Manage account</small></span>${icon('chevron-down')}</button>
         </div>
       </aside>
       <div class="ws-drawer-scrim" data-action="close-drawer"></div>
+    `;
+  }
+
+  function shell(variant = 'shopway') {
+    if (variant === 'usage') return usageShell();
+    if (variant === 'rewards') return rewardsShell();
+    return `<main class="ws-app" data-shell="shopway" ${localCreator?'data-sidebar':''}>
+      ${sidebar()}
       <section class="ws-workspace">
         <header class="ws-topbar">
           <button class="ws-icon-button ws-menu-button" type="button" data-action="open-drawer" aria-label="Open navigation" aria-expanded="false">${icon('layout')}</button>
@@ -262,9 +268,11 @@
 
   function rewardsShell() {
     const navItem = (page, label, iconName) => `<button type="button" class="ws-rewards-nav-item" data-nav="${esc(page)}">${icon(iconName)}<span>${esc(label)}</span></button>`;
-    return `<main class="ws-app ws-app--rewards" data-shell="rewards">
+    return `<main class="ws-app ws-app--rewards" data-shell="rewards" ${localCreator?'data-sidebar':''}>
+      ${localCreator?sidebar():''}
       <section class="ws-rewards-frame">
         <header class="ws-rewards-appbar">
+          ${localCreator?`<button class="ws-icon-button ws-menu-button" type="button" data-action="open-drawer" aria-label="Open navigation" aria-expanded="false">${icon('layout')}</button>`:''}
           <button type="button" class="ws-rewards-brand" data-nav="dashboard" aria-label="Open Content Rewards dashboard"><span class="ws-rewards-brand-mark">✣</span><span>Content Rewards</span></button>
           <div class="ws-rewards-appbar-actions"><button type="button" class="ws-rewards-icon-button" data-action="rewards-link" aria-label="Copy dashboard link">${icon('link-external')}</button><button type="button" class="ws-rewards-icon-button" data-action="notifications" aria-label="Notifications">${icon('bell')}</button><button type="button" class="ws-rewards-design-trigger" data-action="dashboard-design-menu" aria-haspopup="menu" aria-expanded="false"><span data-dashboard-design-label>Content Rewards</span>${icon('chevron-down')}</button></div>
           <div class="ws-dashboard-design-menu ws-rewards-design-menu" data-dashboard-design-menu hidden role="menu">${dashboardDesignMenuMarkup()}</div>
@@ -1398,13 +1406,12 @@
       const desk = localCreator && ['overview', 'today'].includes(app.page);
       if (desk) shell.dataset.desk = app.page;
       else delete shell.dataset.desk;
-      const search = $('[data-sidebar-search]');
-      if (search) search.placeholder = desk ? 'Rechercher' : 'Search menu';
+
     }
     stopRewardsLiveTicker();
     if (app.chartCleanup) { app.chartCleanup(); app.chartCleanup = null; }
     if (creatorPages.some(([page]) => page === app.page)) creatorUI.render(token);
-    else renderers[app.page]?.();
+    else { creatorUI?.sidebar(token); renderers[app.page]?.(); }
     $('#ws-content')?.focus({ preventScroll: true });
   }
 
@@ -1870,7 +1877,9 @@
     document.addEventListener('input', (event) => {
       if (event.target.matches('[data-sidebar-search]')) {
         const query = event.target.value.trim().toLowerCase();
-        $$('.ws-nav-item').forEach((item) => { item.hidden = Boolean(query) && !item.textContent.toLowerCase().includes(query); });
+        $$('.ws-nav .ws-nav-item').forEach(item=>{item.hidden=!!query&&!item.querySelector('span').textContent.toLowerCase().includes(query);});
+        const section=$('.ws-nav .cr-section');
+        if(section)section.hidden=!!query;
       }
       if (event.target.matches('[data-global-search]')) globalSearch(event.target.value);
       if (event.target.matches('[data-usage-search]')) { app.usageSearch = event.target.value; refreshUsageTable(); }

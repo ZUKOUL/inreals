@@ -49,15 +49,18 @@ window.shopwayDesk = function({library,api,request,esc,icon,app,toast,navigate,c
       ${extra&&f.size?tool('remove','plus','Retirer la pièce jointe',f.id):''}</div>`).join('');
   }
   const isDemo=t=>t.run&&state().runs.some(r=>r.id===t.run&&r.mode==='demo');
-  function mount(){
-    if(!isDesk())return;
+  function sidebar(){
     const profile=owner(avatar());
-    $('.dk-date').innerHTML=icon(app.page==='today'?'calendar':'sun')+`<h1>${capital(fmt(day(),{weekday:'long',day:'numeric',month:'long'}))}</h1>`;
-    $('.dk-side').innerHTML=app.page==='overview'?`<label class="dk-person">${portrait(profile.id)}<span><small>Avatar actif</small>${esc(profile.name)}</span>${icon('chevron-down')}<select data-dk-select="profile" aria-label="Avatar actif">${choices(people(),profile.id)}</select></label>`:`<button type="button" class="dk-create" data-cr="new-task">${icon('plus')}Créer une tâche</button>`;
-    $('.dk-foot').innerHTML=`<button type="button" data-nav="settings">${icon('settings')}Paramètres</button>`;
+
+    $('.dk-side').innerHTML=`<label class="dk-person">${portrait(profile.id)}<span><small>Avatar actif</small>${esc(profile.name)}</span>${icon('chevron-down')}<select data-dk-select="profile" aria-label="Avatar actif">${choices(people(),profile.id)}</select></label>`;
     const nav=$('.ws-nav [data-nav="today"]');
     nav.querySelector('small')?.remove();
     nav.insertAdjacentHTML('beforeend',`<small>${activeTasks().filter(t=>t.status!=='done').length}</small>`);
+  }
+  function mount(){
+    sidebar();
+    if(!isDesk())return;
+    $('.dk-date').innerHTML=icon(app.page==='today'?'calendar':'sun')+`<h1>${capital(fmt(day(),{weekday:'long',day:'numeric',month:'long'}))}</h1>`;
     if(activeId && task(activeId))drawPanel();
     else dismiss();
     startWatch();
@@ -74,8 +77,7 @@ window.shopwayDesk = function({library,api,request,esc,icon,app,toast,navigate,c
   function unmount(){
     clearTimeout(watch);
     dismiss();
-    $('.ws-nav [data-nav="today"] small')?.remove();
-    document.querySelectorAll('.dk-side,.dk-foot,.dk-date').forEach(el=>el.replaceChildren());
+    $('.dk-date')?.replaceChildren();
   }
   function graph(){
     const now=new Date(day());
@@ -336,7 +338,7 @@ window.shopwayDesk = function({library,api,request,esc,icon,app,toast,navigate,c
     if(!el.matches('[data-dk-select],[data-step],[data-range],[data-attachment],[data-photo]'))return;
     try{
       const k=el.dataset.dkSelect;
-      if(k==='profile'){choose(el.value);draw();}
+      if(k==='profile'){choose(el.value);sidebar();draw();}
       if(k==='avatar'){focusIds=null;filter=el.value;draw();}
       if(k==='date'){focusIds=null;dateFilter=el.value;draw();}
       if(k==='status')await changeLane(task(activeId),Number(el.value));
@@ -400,6 +402,6 @@ window.shopwayDesk = function({library,api,request,esc,icon,app,toast,navigate,c
     if(lane)await api('details/'+id,{action:'progress',progress:lane===2?100:1},'PATCH');
     focusIds=null;filter=dateFilter='';
   }
-  return {mount,unmount,today,overview,afterCreate,showDay(d,a,ids){focusIds=ids;dateFilter=d;filter=a;view='list';}};
+  return {sidebar,mount,unmount,today,overview,afterCreate,showDay(d,a,ids){focusIds=ids;dateFilter=d;filter=a;view='list';}};
 
 };

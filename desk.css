@@ -5,7 +5,7 @@
   font-display: swap;
 }
 .dk-date:empty,.dk-side:empty,.dk-foot:empty {display:none}
-.ws-app[data-desk] {
+.ws-app[data-sidebar] {
   --ws-sidebar: clamp(232px,18.6vw,300px);
   --desk-bg: #f6f6f6;
   --desk-subtle: #707070;
@@ -16,30 +16,33 @@
   --desk-purple: #8c5bf8;
   --desk-raised: 0 1px 2px #19191912,0 1px 4px #19191905,0 0 0 1px #17171707;
   --desk-space: clamp(19px,1.65vw,32px);
+}
+.ws-app[data-desk] {
   color:var(--desk-ink);
   background:var(--desk-bg);
   font: 400 15px/1.36 Outfit,sans-serif;
   letter-spacing:-.02em;
 }
-[data-theme=dark] .ws-app[data-desk] {
+[data-theme=dark] .ws-app[data-sidebar] {
   --desk-bg:#101214; --desk-subtle:#a8abb0; --desk-ink:#f6f6f6;
   --desk-line:#303338; --desk-blue:#74bcff; --desk-grey:#292c32;
   --desk-raised:0 0 0 1px #ffffff12;
 }
-[data-desk] .ws-sidebar {inset:14px auto 14px 14px;width:calc(var(--ws-sidebar) - 14px);border:0;border-radius:20px;box-shadow:var(--desk-raised);padding:0 10px 12px}
-[data-desk] .ws-sidebar-head {min-height:68px;padding:0 10px}
-[data-desk] .ws-brand {font-size:25px;font-weight:580;letter-spacing:-.048em;gap:7px;color:var(--desk-ink)}
-[data-desk] .ws-brand-mark {background:url(/public/assets/shopway/mark.svg) center/contain no-repeat;color:transparent;width:16px;height:24px;border:0;border-radius:0}
-[data-theme=dark] [data-desk] .ws-brand-mark {filter:invert(1)}
-[data-desk] .ws-side-search {margin:14px 8px 26px;background:var(--ws-selected);border:none;min-height:36px;border-radius:9px}
-[data-desk] .ws-nav {padding-inline:7px;gap:3px}
-[data-desk] .ws-nav::before,[data-desk] .ws-sidebar-foot,[data-desk] .ws-global-search,[data-desk] .ws-top-actions>:not([data-action=toggle-theme]),[data-desk] .ws-nav-item[hidden] {display:none}
-[data-desk] .ws-nav-item {min-height:38px;letter-spacing:-.02em;color:var(--desk-ink);font-size:15px;flex-shrink:0}
-[data-desk] .ws-nav-item small {margin-left:auto;font-size:13px}
-[data-desk] .ws-nav-item.is-active {background:var(--ws-surface);border-color:var(--desk-line);box-shadow:0 1px 2px #1818180e;font-weight:430}
-[data-desk] .ws-nav-item.is-active .ws-icon {color:inherit}
-[data-desk] .cr-section {border-top:1px solid var(--desk-line);padding:22px 4px 5px;margin:17px 4px 2px;font-size:13px;color:var(--desk-subtle)}
-[data-desk] .ws-nav-item .ws-icon {width:18px;height:18px;stroke-width:1.55}
+[data-sidebar] .ws-sidebar {inset:14px auto 14px 14px;width:calc(var(--ws-sidebar) - 14px);border:0;border-radius:20px;box-shadow:var(--desk-raised);padding:0 10px 12px;font:400 15px/1.36 Outfit,sans-serif;letter-spacing:-.02em;color:var(--desk-ink)}
+[data-sidebar] .ws-sidebar-head {min-height:68px;padding:0 10px}
+[data-sidebar] .ws-brand {font-size:25px;font-weight:580;letter-spacing:-.048em;gap:7px;color:var(--desk-ink)}
+[data-sidebar] .ws-brand-mark {background:url(/public/assets/shopway/mark.svg) center/contain no-repeat;color:transparent;width:16px;height:24px;border:0;border-radius:0}
+[data-theme=dark] [data-sidebar] .ws-brand-mark {filter:invert(1)}
+[data-sidebar] .ws-side-search {margin:14px 8px 26px;background:var(--ws-selected);border:none;min-height:36px;border-radius:9px}
+[data-sidebar] .ws-nav {padding-inline:7px;gap:3px}
+[data-sidebar] .ws-nav::before,[data-sidebar] .ws-sidebar-foot,[data-sidebar] .ws-nav-item[hidden] {display:none}
+[data-sidebar] .ws-nav-item {min-height:38px;letter-spacing:-.02em;color:var(--ws-default);font-size:15px;font-weight:400;flex-shrink:0}
+[data-sidebar] .ws-nav-item small {margin-left:auto;font-size:13px}
+[data-sidebar] .ws-nav-item.is-active {background:var(--ws-surface);border-color:var(--desk-line);box-shadow:0 1px 2px #1818180e;font-weight:400}
+[data-sidebar] .ws-nav-item.is-active .ws-icon {color:inherit}
+[data-sidebar] .cr-section {border-top:1px solid var(--desk-line);padding:22px 4px 5px;margin:17px 4px 2px;font-size:13px;color:var(--desk-subtle)}
+[data-sidebar] .ws-nav-item .ws-icon {width:18px;height:18px;stroke-width:1.55}
+[data-desk] .ws-global-search,[data-desk] .ws-top-actions>:not([data-action=toggle-theme]) {display:none}
 [data-desk] .ws-content {width:100%;padding:0 var(--desk-space) 24px}
 [data-desk] .ws-workspace {max-width:1700px}
 [data-desk] .ws-topbar {padding:0 calc(var(--desk-space) + 10px);height:92px;position:relative;background:transparent;border:none;backdrop-filter:none;justify-content:flex-start}
@@ -53,9 +56,9 @@
 :is(.dk-overview,.dk-tasks,.dk-dialog) button:not(:disabled):hover {color:var(--desk-blue)}
 [data-desk] button:disabled {cursor:default}
 .dk-side {padding:0 8px}
-.dk-foot {padding:12px 14px 2px;border-top:1px solid var(--desk-line);margin-top:5px}
-.dk-foot button {gap:11px;width:100%;padding:6px;color:var(--desk-ink)}
-.dk-person,.dk-create {width:100%;position:relative;padding:10px;box-shadow:0 1px 2px #1111;border:1px solid var(--desk-line);border-radius:11px}
+.dk-foot {padding:8px 7px 2px;border-top:1px solid var(--desk-line);margin-top:5px}
+.dk-foot .ws-nav-item {gap:11px;width:100%;padding:0 11px;border:1px solid transparent}
+.dk-person {width:100%;position:relative;padding:10px;box-shadow:0 1px 2px #1111;border:1px solid var(--desk-line);border-radius:11px}
 .dk-person small {display:block;color:var(--desk-subtle);font-size:13px}
 .dk-person>span:nth-child(2) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dk-person .ws-icon {margin-left:auto;flex:none}
@@ -72,7 +75,7 @@
 .dk-heading>button {font-size:13px}
 .dk-dots {display:inline-block;width:9px;height:15px;background:radial-gradient(circle,#cdcdcd 1px,transparent 1.2px) 0 0/4.5px 5px}
 .dk-pills,.dk-range {display:flex;padding:3px;gap:4px;border:1px solid var(--desk-line);border-radius:12px}
-.dk-pills button,.dk-range button,.dk-task-heading button,.dk-side .dk-create {padding:7px 12px;border:1px solid var(--desk-line);background:linear-gradient(180deg,var(--ws-surface),var(--ws-input));border-radius:9px;font-size:14px;box-shadow:0 1px 1px #0000000a}
+.dk-pills button,.dk-range button,.dk-task-heading button {padding:7px 12px;border:1px solid var(--desk-line);background:linear-gradient(180deg,var(--ws-surface),var(--ws-input));border-radius:9px;font-size:14px;box-shadow:0 1px 1px #0000000a}
 .dk-pills button[aria-pressed=true],.dk-pills button[aria-pressed=true]:hover {background:var(--desk-ink);color:var(--ws-surface);border-color:var(--desk-ink)}
 .dk-range {gap:0;align-items:center}
 .dk-range button {padding:4px;border:0;background:transparent;box-shadow:none}
@@ -134,12 +137,6 @@
 [data-desk=today] .ws-topbar {padding-inline:10px;height:76px;margin:0 var(--desk-space) 21px;border-bottom:1px solid var(--desk-line)}
 [data-desk=today] .dk-date h1 {font-size:18px;letter-spacing:-.02em}
 [data-desk=today] .dk-date svg {width:21px;height:21px;color:var(--desk-subtle)}
-[data-desk=today] .ws-side-search {display:none}
-[data-desk=today] .ws-nav::before {display:block;content:"Général";font-size:12px;letter-spacing:0;text-transform:uppercase;margin-top:27px}
-[data-desk=today] .ws-nav-item {font-size:14px;min-height:36px}
-[data-desk=today] .ws-nav-item.is-active {background:var(--ws-selected);box-shadow:none}
-.dk-side .dk-create {gap:12px;padding:10px}
-.dk-side .dk-create .ws-icon {border-radius:50%;border:1px solid currentColor}
 .dk-tasks {padding:clamp(16px,2vw,34px);min-height:calc(100vh - 120px)}
 .dk-task-heading {margin-bottom:13px}
 .dk-task-heading h2 {color:inherit;font-size:25px;letter-spacing:-.036em;font-weight:470}
@@ -267,8 +264,8 @@ html:has(.dk-dialog[open]) {overflow:hidden}
   .dk-focus {order:-1}
 }
 @media(max-width:900px){
-  [data-desk] .ws-sidebar {width:min(286px,calc(100vw - 42px));inset:7px auto 7px 7px}
-  [data-desk]:not(.is-drawer-open) .ws-sidebar {translate:-106% 0}
+  [data-sidebar] .ws-sidebar {width:min(286px,calc(100vw - 42px));inset:7px auto 7px 7px}
+  [data-sidebar]:not(.is-drawer-open) .ws-sidebar {translate:-106% 0}
   [data-desk] .ws-topbar {padding-inline:16px;height:70px;gap:10px}
   [data-desk=today] .ws-topbar {margin:0 10px 12px;height:62px;padding:0}
   .dk-date h1 {font-size:22px}
@@ -328,3 +325,7 @@ html:has(.dk-dialog[open]) {overflow:hidden}
 .owner-controls button {border:none;background:none;cursor:pointer;color:var(--ws-strong);padding:4px 0}
 .owner-controls button:hover{text-decoration:underline}
 .owner-controls p:empty{display:none}
+[data-sidebar] .cr-section[hidden] {display:none}
+@media(min-width:901px){
+  [data-sidebar] .ws-rewards-frame {margin-left:var(--ws-sidebar)}
+}

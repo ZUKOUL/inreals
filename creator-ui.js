@@ -1109,5 +1109,15 @@ window.shopwayCreator = function ({
       submitter.disabled = false;
     }
   });
-  return { render, stop:()=>{ stop();desk.unmount(); } };
+  async function sidebar(token){
+    if(!data){
+      try{
+        const current=await api('state');
+        if(token!==app.routeToken)return;
+        data=current;
+      }catch(e){if(token===app.routeToken)toast(e.message,'error');return;}
+    }
+    desk.sidebar();
+  }
+  return { render, sidebar, stop:()=>{ stop();desk.unmount(); } };
 };
