@@ -4,10 +4,20 @@ import {avatar,social,addSource} from './library.mjs';
 import {addTask,record} from './planner.mjs';
 
 const key=z.uuid();
+const formats=['Face caméra','Sans visage','Capture d’écran','Animation','Diaporama','À vérifier'];
+export function correct(db,source,input){
+  const changes=z.object({avatar:z.string(),format:z.enum(formats),theme:z.string().trim().max(100)}).parse(input);
+  const p=production(db,source);
+  check(p.avatar===changes.avatar && p.state!=='pending','Impossible de modifier ce classement.',409);
+  const result={...p.result,format:changes.format,theme:changes.theme};
+  if(result.format!=='Face caméra')delete result.scene;
+  db.prepare('UPDATE productions SET result=?,updated=? WHERE source=?').run(JSON.stringify(result),now(),source);
+}
+
 const meta=z.object({
   title:z.string().trim().min(1).max(160),views:z.number().int().nonnegative().optional(),
   duration:z.number().positive().max(86400).optional(),format:z.string().max(60).optional(),
-  theme:z.string().max(100).optional(),angle:z.string().max(400).optional(),
+  recit:z.string().max(45).optional(),theme:z.string().max(100).optional(),angle:z.string().max(400).optional(),
   scripts:z.array(z.string().trim().min(1).max(2000)).length(3).optional(),
   transcript:z.string().max(20000).default(''),warnings:z.array(z.string().max(240)).max(8).default([]),
   video:z.boolean().default(false),frame:z.boolean().default(false),scene:key.optional()

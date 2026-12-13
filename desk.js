@@ -22,7 +22,8 @@ window.shopwayDesk = function({library,api,request,esc,icon,app,toast,navigate,c
   Object.assign(labels,{edit:'Modification',step:'Sous-tâche ajoutée',comment:'Commentaire',toggle:'Sous-tâche',progress:'Progression',detach:'Fichier retiré',attach:'Pièce jointe'});
   const byStatus=t=>t.status==='done'?2:t.progress>0?1:0;
   const activeTasks=()=>schedule().filter(t=>t.day===day() || (t.day<day()&&t.status==='open'));
-  const list=()=> (dateFilter? schedule().filter(t=>dateFilter==='all'||t.day===dateFilter):activeTasks()).filter(t=>!filter||t.avatar===filter);
+  let focusIds=null;
+  const list=()=> (dateFilter? schedule().filter(t=>dateFilter==='all'||t.day===dateFilter):activeTasks()).filter(t=>(!filter||t.avatar===filter)&&(!focusIds||focusIds.includes(t.id)));
   const portrait=id=>{
     const a=owner(id);
     const img=state().portraits.find(p=>p.avatar===id)?.image || (['lio','chanel'].includes(id)?'/public/assets/shopway/'+id+'.svg':'');
@@ -174,7 +175,7 @@ window.shopwayDesk = function({library,api,request,esc,icon,app,toast,navigate,c
     return `<section class="dk-tasks">
       <header class="dk-task-heading"><div><h2>Mes tâches</h2>
       ${view!=='calendar'?`<p class="dk-progress">${done} sur ${items.length} terminées · ${min} min restantes</p>`:''}</div>
-      <div><button data-cr="plan">${icon('clock')}Compléter le plan</button><button type="button" data-cr="new-task" class="dk-primary">${icon('plus')}Nouvelle tâche</button></div></header>
+      <div>${focusIds?cmd('clearFocus','Toutes les tâches'):''}<button data-cr="plan">${icon('clock')}Compléter le plan</button><button type="button" data-cr="new-task" class="dk-primary">${icon('plus')}Nouvelle tâche</button></div></header>
       <div class="dk-filters">${segmented('view',views,view,'dk-tabs')}
       <div><select aria-label="Filtrer par avatar" data-dk-select="avatar">${choices([['','Tous les avatars'],...people()],filter)}</select>
        ${view==='calendar'?'':`<select aria-label="Période" data-dk-select="date">${choices(options,dateFilter)}</select>`}</div></div>
@@ -286,12 +287,13 @@ window.shopwayDesk = function({library,api,request,esc,icon,app,toast,navigate,c
   async function click(key,v){
     const t=task(activeId);
     switch(key){
-      case 'view':view=v;offset=0;break;
+      case 'clearFocus':focusIds=null;break;
+      case 'view':if(v==='calendar')focusIds=null;view=v;offset=0;break;
       case 'period':period=v;break;
       case 'group':group=v;break;
-      case 'tasks':view='board';dateFilter=filter='';return tasksPage();
+      case 'tasks':focusIds=null;view='board';dateFilter=filter='';return tasksPage();
       case 'range':offset=(Date.parse(v)-Date.parse(day()))/86400000;draw();$('.dk-calendar').scrollIntoView({block:'nearest'});return;
-      case 'date':dateFilter=v;view='list';return tasksPage();
+      case 'date':focusIds=null;dateFilter=v;view='list';return tasksPage();
       case 'prev':offset-=Number(v);break;
       case 'next':offset+=Number(v);break;
       case 'reset-calendar':offset=0;break;
@@ -335,8 +337,8 @@ window.shopwayDesk = function({library,api,request,esc,icon,app,toast,navigate,c
     try{
       const k=el.dataset.dkSelect;
       if(k==='profile'){choose(el.value);draw();}
-      if(k==='avatar'){filter=el.value;draw();}
-      if(k==='date'){dateFilter=el.value;draw();}
+      if(k==='avatar'){focusIds=null;filter=el.value;draw();}
+      if(k==='date'){focusIds=null;dateFilter=el.value;draw();}
       if(k==='status')await changeLane(task(activeId),Number(el.value));
       if(el.dataset.step)await patch(activeId,{action:'toggle',step:el.dataset.step,checked:el.checked});
       if(el.matches('[data-range]'))await patch(activeId,{action:'progress',progress:Number(el.value)});
@@ -396,8 +398,8 @@ window.shopwayDesk = function({library,api,request,esc,icon,app,toast,navigate,c
     if(!isDesk())return;
     const lane=Number($('.cr-form')?.dataset.lane);
     if(lane)await api('details/'+id,{action:'progress',progress:lane===2?100:1},'PATCH');
-    filter=dateFilter='';
+    focusIds=null;filter=dateFilter='';
   }
-  return {mount,unmount,today,overview,afterCreate,showDay(d,a){dateFilter=d;filter=a;view='list';}};
+  return {mount,unmount,today,overview,afterCreate,showDay(d,a,ids){focusIds=ids;dateFilter=d;filter=a;view='list';}};
 
 };

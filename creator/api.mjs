@@ -1,4 +1,4 @@
-import {collect,finish,production,summary} from './collection.mjs';
+import {collect,finish,production,summary,correct} from './collection.mjs';
 import {inspectLink,transcribe} from './links.mjs';
 import { mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -172,6 +172,7 @@ export function createAPI(directory, http, options = {}) {
     if (['POST', 'PATCH'].includes(req.method)) {
       const body = await http.readJson(req);
       if (req.method === 'PATCH' && key) {
+        if(resource==='production')return atomic(db,()=>correct(db,key,body));
         if (resource === 'details') return atomic(db,()=>changeDetail(db,key,body));
         if (resource === 'avatars') return { id: saveProfile(db, key, body) };
         if (resource === 'tasks') return atomic(db, () => updateTask(db, key, body));

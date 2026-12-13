@@ -52,7 +52,9 @@ window.shopwayCollection=function({api,esc,icon,state,avatar,refresh,draw,toast,
     busy=true;
     try{
       while(pending().length){
-        const p=pending().at(-1);
+        const order=state().today.schedule.filter(t=>t.status==='open'&&t.planKey?.startsWith('video/'));
+        const queue=pending();
+        const p=order.map(t=>queue.find(item=>item.source===t.evidence)).find(Boolean)||queue.at(-1);
         const job=await api('production/'+p.source);
         if(job.state==='pending'){
           let response;
@@ -102,12 +104,12 @@ window.shopwayCollection=function({api,esc,icon,state,avatar,refresh,draw,toast,
   function list(){
     const node=el('[data-library]');
     if(!node)return;
-    const all=items().filter(p=>(!term||matches?.includes(p.id)||[p.theme,p.format].join(' ').toLowerCase().includes(term.toLowerCase()))&&(!theme||theme===p.theme)&&(!kind||kind===p.format)&&(!length||p.duration&&(length==='short'?p.duration<30:length==='med'?p.duration>=30&&p.duration<=60:p.duration>60)));
+    const all=items().filter(p=>(!term||matches?.includes(p.id)||[p.theme,p.format,p.recit].join(' ').toLowerCase().includes(term.toLowerCase()))&&(!theme||theme===p.theme)&&(!kind||kind===p.format)&&(!length||p.duration&&(length==='short'?p.duration<30:length==='med'?p.duration>=30&&p.duration<=60:p.duration>60)));
     if(sort==='views')all.sort((a,b)=>(b.views??-1)-(a.views??-1));
     if(sort==='duration')all.sort((a,b)=>(a.duration??Infinity)-(b.duration??Infinity));
     node.innerHTML=all.map(p=>`<article><label><input type="checkbox" data-pick="${p.id}" aria-label="Sélectionner ${esc(p.title)}" ${selected.has(p.id)?'checked':''}></label>
       <button data-lib="item" data-id="${p.id}" type="button"><div class="lib-cover">${icon('folder')}${p.frame?'<img alt="" data-frame="'+p.id+'">':''}<span>${esc(p.format||p.platform)}</span></div>
-      <small>${esc(label(p))}</small><strong>${esc(p.title)}</strong><small>${esc([p.theme,stage(p.state?p:null)].filter(Boolean).join(' · '))}</small></button></article>`).join('')||'<p>Aucune vidéo dans cette sélection.</p>';
+      <small>${esc(label(p))}</small><strong>${esc(p.title)}</strong><small>${esc([p.theme,p.recit,stage(p.state?p:null)].filter(Boolean).join(' · '))}</small></button></article>`).join('')||'<p>Aucune vidéo dans cette sélection.</p>';
     const watcher=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){watcher.unobserve(e.target);display(e.target,'frame',avatar(),e.target.dataset.frame);}}));
     node.querySelectorAll('img').forEach(n=>watcher.observe(n));
     bar();
@@ -127,6 +129,7 @@ window.shopwayCollection=function({api,esc,icon,state,avatar,refresh,draw,toast,
         ${p?.state==='pending'?'<p>En préparation sur le Mac</p>':''}
         ${(r.warnings||[]).map(w=>'<p>'+esc(w)+'</p>').join('')}
         ${d.transcript?'<details><summary>Transcription originale</summary><p>'+esc(d.transcript)+'</p></details>':''}
+        ${p&&p.state!=='pending'?'<details data-tags><summary>'+esc([r.format||'Classer cette vidéo',r.theme,r.recit].filter(Boolean).join(' · '))+'</summary><select aria-label="Format visuel">'+['Face caméra','Sans visage','Capture d’écran','Animation','Diaporama','À vérifier'].map(f=>option(f,f,r.format||'À vérifier')).join('')+'</select><input aria-label="Thème" maxlength="100" placeholder="Thème" value="'+esc(r.theme||'')+'">'+btn('tags','Enregistrer le classement')+'</details>':''}
         ${r.angle?'<p>'+esc(r.angle)+'</p>':''}
         ${(r.scripts||[]).map((text,i)=>`<details ${!i?'open':''}><summary>${['Version principale','Autre accroche','Version courte'][i]}</summary><p>${esc(text)}</p>${btn('copy','Copier')}</details>`).join('')}
         <div data-render></div>
@@ -146,7 +149,7 @@ window.shopwayCollection=function({api,esc,icon,state,avatar,refresh,draw,toast,
           scene.onchange();
           const button=area.querySelector('button');
           if(button)button.onclick=async()=>{
-            const payload={scene:scene.value,index:Number(variant.value),approved:true};
+            const payload={scene:scene.value,index:Number(variant.value),approved:true,facecam:r.format==='Face caméra',job:d.job};
             if(!payload.scene||!confirm('Envoyer le texte à ElevenLabs et la photo avec la voix à Kling via fal ? Opération payante, environ 1,69 $ pour 30 s de vidéo hors voix.'))return;
             button.disabled=true;
             const output=area.querySelector('output');
@@ -223,6 +226,13 @@ window.shopwayCollection=function({api,esc,icon,state,avatar,refresh,draw,toast,
       if(k==='edit'){const id=focus;reset();draw();const s=el('.st-origin select');s.value=id;s.dispatchEvent(new Event('change',{bubbles:true}));return;}
       if(k==='retry'){await add({avatar:avatar(),ids:[focus],retry:true});draw();return;}
       if(k==='remove'){if(confirm('Retirer cette photo du Mac ?')){await mac('remove',avatar(),b.dataset.id);scenes();}return;}
+      if(k==='tags'){
+        const panel=b.closest('[data-preview]');
+        const id=panel.dataset.preview;
+        const s=state().sources.find(x=>x.id===id);
+        await api('production/'+id,{avatar:s.avatar,format:b.parentNode.querySelector('select').value,theme:b.parentNode.querySelector('input').value},'PATCH');
+        await refresh(false);if(panel.isConnected)preview(panel,id);return;
+      }
       if(k==='copy'){await navigator.clipboard.writeText(b.parentNode.querySelector('p').textContent);b.textContent='Copié';return;}
       if(k==='all'){
         if(selected.size)selected.clear();else for(const c of document.querySelectorAll('[data-pick]'))selected.add(c.dataset.pick);
@@ -243,7 +253,7 @@ window.shopwayCollection=function({api,esc,icon,state,avatar,refresh,draw,toast,
         const day=dates()[Number(k==='tomorrow')];
         const r=await add({avatar:avatar(),ids:[...selected],day});
         selected.clear();bar();
-        if(r.tasks.length)goTasks(day);else toast('Ces vidéos ont déjà une tâche ouverte.');
+        if(r.tasks.length)goTasks(day,r.tasks);else toast('Ces vidéos ont déjà une tâche ouverte.');
       }
     }catch(err){toast(err.message);}finally{b.disabled=false;}
   });

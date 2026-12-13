@@ -345,3 +345,4 @@
  .lib-select span{display:none}
  .lib-settings,.lib-detail{padding:12px;margin:15px 0}
 }
+[data-tags] input{font:inherit;max-width:100%;margin-right:6px;padding:10px;border:1px solid var(--ws-border);border-radius:9px;background:var(--ws-input);color:var(--ws-strong)}
