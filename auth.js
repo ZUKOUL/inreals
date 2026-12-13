@@ -1,3 +1,4 @@
+if(window.shopwayPrivate){window.shopwayPrivate.login(document.querySelector('[data-auth-form]'));}else{
 const SESSION_KEY = 'corya:auth-session:v1';
 
 const form = document.querySelector('[data-auth-form]');
@@ -14,7 +15,8 @@ const passwordToggle = document.querySelector('.password-toggle');
 const passwordInput = document.querySelector('input[name="password"]');
 
 const params = new URLSearchParams(window.location.search);
-const next = params.get('next') || '/workspace';
+const target = URL.parse(params.get('next') || '/workspace', location.href);
+const next = target?.origin === location.origin && ['http:', 'https:'].includes(target.protocol) ? target.href : new URL('/workspace', location.href).href;
 let mode = params.get('mode') === 'signup' ? 'signup' : 'login';
 
 function getSupabaseClient() {
@@ -79,7 +81,7 @@ providerButtons.forEach((button) => {
     if (supabase) {
       const { error: providerError } = await supabase.auth.signInWithOAuth({
         provider,
-        options: { redirectTo: `${window.location.origin}${next}` }
+        options: { redirectTo: next }
       });
       if (providerError) error.textContent = providerError.message;
       return;
@@ -148,7 +150,20 @@ form?.addEventListener('submit', async (event) => {
 });
 
 if (!getSupabaseClient()) {
-  note.textContent = '';
+  note.textContent = 'Local demo · No identity verification. Do not enter a real password.';
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    const local = document.createElement('button');
+    local.className = 'plain-button';
+    local.type = 'button';
+    local.textContent = 'Ouvrir mon espace local';
+    local.onclick = () => {
+      saveSession({ email: 'creator@shopway.local', provider: 'local' });
+      location.href = next;
+    };
+    note.before(local);
+  }
 }
 
 updateMode(mode);
+
+}

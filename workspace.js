@@ -1,7 +1,14 @@
 (() => {
   'use strict';
 
+  const localCreator = !!window.shopwayPrivate || ['127.0.0.1', 'localhost'].includes(location.hostname);
+  const creatorPages = localCreator ? [
+    ['overview', 'Vue d’ensemble', 'home'], ['today', 'Mes tâches', 'receipt'], ['avatars', 'Avatars IA', 'users'],
+    ['references', 'Références', 'folder'], ['studio', 'Content Studio', 'book'],
+    ['growth', 'Growth Engine', 'repeat']
+  ] : [];
   const PAGES = [
+    ...creatorPages,
     ['dashboard', 'Dashboard', 'bar-chart'],
     ['storefront', 'Storefront', 'layout'],
     ['products', 'Products', 'cube'],
@@ -85,6 +92,7 @@
   const hasMetric = (metrics, key) => metrics?.[key] !== undefined && metrics?.[key] !== null;
 
   async function request(path, options = {}) {
+    if(window.shopwayPrivate && path.startsWith('/api/creator/'))return window.shopwayPrivate.request(path,options);
     const config = { method: options.method || 'GET', headers: { Accept: 'application/json', ...(options.headers || {}) } };
     if (options.body !== undefined) {
       const raw = options.raw || options.body instanceof Blob || options.body instanceof FormData || typeof options.body === 'string';
@@ -124,7 +132,10 @@
 
   function button(label, action, options = {}) {
     const kind = options.kind || 'secondary';
-    return `<button class="ws-button ws-button--${kind}" type="button" data-action="${esc(action)}"${options.id ? ` data-id="${esc(options.id)}"` : ''}${options.disabled ? ' disabled' : ''}>${options.icon ? icon(options.icon) : ''}<span>${esc(label)}</span></button>`;
+    const dataAttributes = Object.entries(options.data || {})
+      .map(([key, value]) => ` data-${esc(key)}="${esc(value)}"`)
+      .join('');
+    return `<button class="ws-button ws-button--${kind}" type="button" data-action="${esc(action)}"${options.id ? ` data-id="${esc(options.id)}"` : ''}${dataAttributes}${options.disabled ? ' disabled' : ''}>${options.icon ? icon(options.icon) : ''}<span>${esc(label)}</span></button>`;
   }
 
   function skeleton(rows = 4) {
@@ -205,17 +216,19 @@
   function shell(variant = 'shopway') {
     if (variant === 'usage') return usageShell();
     if (variant === 'rewards') return rewardsShell();
-    const nav = PAGES.map(([id, label, iconName]) => `<button type="button" class="ws-nav-item" data-nav="${id}">
+    const nav = PAGES.map(([id, label, iconName]) => `${localCreator && id === 'dashboard' ? '<span class="cr-section">Commerce · Démo</span>' : ''}<button type="button" class="ws-nav-item" data-nav="${id}">
       ${icon(iconName)}<span>${label}</span>
     </button>`).join('');
     return `<main class="ws-app" data-shell="shopway">
       <aside class="ws-sidebar" id="ws-sidebar" aria-label="Shopway navigation">
         <div class="ws-sidebar-head">
-          <button class="ws-brand" type="button" data-nav="dashboard" aria-label="Shopway dashboard"><span class="ws-brand-mark">S</span><span>shopway</span></button>
+          <button class="ws-brand" type="button" data-nav="${localCreator ? 'today' : 'dashboard'}" aria-label="Shopway home" ><span class="ws-brand-mark">S</span><span>shopway</span></button>
           <button class="ws-icon-button ws-drawer-close" type="button" data-action="close-drawer" aria-label="Close navigation">${icon('plus')}</button>
         </div>
+        <div class="dk-side"></div>
         <label class="ws-side-search">${icon('search')}<input type="search" data-sidebar-search placeholder="Search menu" aria-label="Search navigation"></label>
         <nav class="ws-nav">${nav}</nav>
+        <div class="dk-foot"></div>
         <div class="ws-sidebar-foot">
           <div class="ws-plan"><span>Shopway Pro</span><small>Digital commerce workspace</small></div>
           <button type="button" class="ws-account" data-nav="settings"><span class="ws-avatar">SW</span><span><b>Shopway Store</b><small>Manage account</small></span>${icon('chevron-down')}</button>
@@ -225,6 +238,7 @@
       <section class="ws-workspace">
         <header class="ws-topbar">
           <button class="ws-icon-button ws-menu-button" type="button" data-action="open-drawer" aria-label="Open navigation" aria-expanded="false">${icon('layout')}</button>
+          <div class="dk-date"></div>
           <label class="ws-global-search">${icon('search')}<input type="search" data-global-search placeholder="Search products, orders and customers" aria-label="Search workspace"><kbd>⌘ K</kbd></label>
           <div class="ws-top-actions">
             <button class="ws-icon-button" type="button" data-action="notifications" aria-label="Notifications">${icon('bell')}<span class="ws-notification-dot"></span></button>
@@ -255,7 +269,7 @@
           <div class="ws-rewards-appbar-actions"><button type="button" class="ws-rewards-icon-button" data-action="rewards-link" aria-label="Copy dashboard link">${icon('link-external')}</button><button type="button" class="ws-rewards-icon-button" data-action="notifications" aria-label="Notifications">${icon('bell')}</button><button type="button" class="ws-rewards-design-trigger" data-action="dashboard-design-menu" aria-haspopup="menu" aria-expanded="false"><span data-dashboard-design-label>Content Rewards</span>${icon('chevron-down')}</button></div>
           <div class="ws-dashboard-design-menu ws-rewards-design-menu" data-dashboard-design-menu hidden role="menu">${dashboardDesignMenuMarkup()}</div>
         </header>
-        <nav class="ws-rewards-nav" aria-label="Content Rewards navigation">${navItem('dashboard', 'Home', 'home')}${navItem('analytics', 'Analytics', 'pie-chart')}${navItem('customers', 'Users', 'users')}${navItem('finance', 'Payouts', 'wallet')}</nav>
+        <nav class="ws-rewards-nav" aria-label="Content Rewards navigation">${localCreator ? navItem('today', 'Mes tâches', 'calendar') : ''}${navItem('dashboard', 'Home', 'home')}${navItem('analytics', 'Analytics', 'pie-chart')}${navItem('customers', 'Users', 'users')}${navItem('finance', 'Payouts', 'wallet')}</nav>
         <section class="ws-content" id="ws-content" tabindex="-1"></section>
       </section>
       <div class="ws-toast-region" aria-live="polite" aria-atomic="true"></div>
@@ -291,6 +305,7 @@
   function closeModal() {
     const modal = $('[data-modal]');
     if (modal?.open) modal.close();
+    modal?.querySelector('[data-cr-form]')?.remove();
   }
 
   function formField(label, name, options = {}) {
@@ -309,7 +324,8 @@
   }
 
   function currentPage() {
-    const value = new URLSearchParams(location.search).get('page') || 'dashboard';
+    const value = new URLSearchParams(location.search).get('page');
+    if (localCreator && (!value || value === 'home')) return 'today';
     return PAGE_META[value] ? value : 'dashboard';
   }
 
@@ -855,7 +871,7 @@
     const period = data?.range?.start && data?.range?.end ? `${dateText(data.range.start, { month: 'short', day: 'numeric', year: 'numeric' })} – ${dateText(data.range.end, { month: 'short', day: 'numeric', year: 'numeric' })}` : usagePeriodLabel(app.dashboardRange);
     const metricChange = num(valueOf(metrics.visitors, ['change'], changes.visitors));
     setContent(`<div class="ws-rewards-dashboard" data-rewards-accent="${esc(app.rewardsSettings.accent)}">
-      <header class="ws-rewards-heading"><div><h1>Analytics</h1><p>${esc(period)}</p></div><div class="ws-rewards-heading-meta"><span>${icon('clock')} Live workspace</span><span class="ws-rewards-live-dot"></span></div></header>
+      <header class="ws-rewards-heading"><div><h1>Analytics</h1><p>${esc(period)}</p></div><div class="ws-rewards-heading-meta"><span>${icon('clock')} Simulation</span><span class="ws-rewards-live-dot"></span></div></header>
       <div class="ws-rewards-toolbar">${rewardsChannelButtons()}${rewardsRangeControl()}${rewardsCampaignControl()}<button class="ws-rewards-control" type="button" data-action="share-dashboard">${icon('link-external')}<span>Share</span>${icon('chevron-down')}</button><button class="ws-rewards-settings" type="button" data-action="rewards-settings" aria-label="Dashboard settings">${icon('settings')}</button></div>
       <section class="ws-rewards-metrics"><article class="ws-rewards-stat ws-rewards-stat--purple"><header>${icon('search')}<span>Views</span><b>${metricChange >= 0 ? '+' : ''}${percent(metricChange)} vs previous period</b></header><strong data-rewards-live-value="views">${compactCount(values.views)}</strong><small>Campaign impressions</small></article><article class="ws-rewards-stat ws-rewards-stat--mint"><header>${icon('wallet')}<span>Total Payouts (Gross)</span><b>${num(valueOf(metrics.revenue, ['change'], changes.revenue)) >= 0 ? '+' : ''}${percent(valueOf(metrics.revenue, ['change'], changes.revenue))}</b></header><strong data-rewards-live-value="payout">${money(values.payout)}</strong><small>Estimated creator payouts</small></article><article class="ws-rewards-stat ws-rewards-stat--teal"><header>${icon('search')}<span>CPM</span><b>Running efficiently</b></header><div class="ws-rewards-split-stat"><strong data-rewards-live-value="cpm">${money(values.cpm)}</strong><span><small>Effective CPM</small><b>${money(values.cpm * 1.42)}</b><small>Original CPM</small></span></div></article><article class="ws-rewards-stat ws-rewards-stat--gold"><header>${icon('cube')}<span>Submissions</span><b>48%</b></header><div class="ws-rewards-split-stat"><strong data-rewards-live-value="submissions">${integer(values.submissions)}</strong><span><small>Total</small><b data-rewards-live-value="approved">${integer(values.approved)}</b><small>Approved</small></span></div></article></section>
       <section class="ws-rewards-chart-card"><header><div><span class="ws-rewards-eyebrow">${esc(rewardsCampaignLabel())}</span></div>${rewardsMetricTabs()}</header><div class="ws-rewards-chart-wrap">${rewardsAreaChart(series, app.rewardsMetric)}</div><footer><span>${esc(data?.range?.start || '—')}</span><span>${esc(data?.range?.end || '—')}</span></footer></section>
@@ -869,7 +885,7 @@
   async function renderDashboard() {
     const token = ++app.routeToken;
     stopRewardsLiveTicker();
-    setContent(app.dashboardDesign === 'rewards' ? '<div class="ws-rewards-loading"><span></span><span></span><span></span></div>' : pageTitle('Dashboard', 'Track revenue, orders and customers.', dashboardHeadingActions()) + '<div class="ws-usage-loading"><span></span><span></span><span></span></div>');
+    setContent(app.dashboardDesign === 'rewards' ? '<div class="ws-rewards-loading"><span></span><span></span><span></span></div>' : pageTitle('Dashboard', 'Demo data · Revenue, orders and customers.', dashboardHeadingActions()) + '<div class="ws-usage-loading"><span></span><span></span><span></span></div>');
     try {
       const path = queryWith('/api/dashboard', {
         range: app.dashboardRange,
@@ -914,14 +930,14 @@
       });
       const monthLabel = usageMonthLabel(data);
       const monthOptions = usageMonthOptions(data);
-      setContent(pageTitle('Dashboard', 'Track revenue, orders and customers.', dashboardHeadingActions()) + `<div class="ws-usage-dashboard">
+      setContent(pageTitle('Dashboard', 'Demo data · Revenue, orders and customers.', dashboardHeadingActions()) + `<div class="ws-usage-dashboard">
         <section class="ws-usage-metrics">${usageMetricCard('Total revenue', compactFinancial(revenue, currency), 'Revenue', `${num(valueOf(metrics.revenue, ['change'], changes.revenue)) >= 0 ? '+' : ''}${percent(valueOf(metrics.revenue, ['change'], changes.revenue))}`, 'purple', Math.min(92, Math.max(22, revenue ? 58 : 12)))}${usageMetricCard('Orders', integer(orders), 'Sales', `${num(valueOf(metrics.orders, ['change'], changes.orders)) >= 0 ? '+' : ''}${percent(valueOf(metrics.orders, ['change'], changes.orders))}`, 'orange', Math.min(92, Math.max(22, orders ? 55 : 12)))}${usageMetricCard('Customers', integer(customers), 'Buyers', `${num(valueOf(metrics.customers, ['change'], changes.customers)) >= 0 ? '+' : ''}${percent(valueOf(metrics.customers, ['change'], changes.customers))}`, 'green', Math.min(92, Math.max(22, customers ? 84 : 12)))}</section>
         <section class="ws-usage-chart-panel"><header><div><h2>Daily revenue</h2><p>Revenue generated by your digital products</p></div><div class="ws-usage-chart-actions"><div class="ws-usage-chart-type-wrap">${usageChartTypeSwitcher(app.dashboardChartType)}</div><div class="ws-usage-month-wrap"><button type="button" class="ws-usage-month" data-action="usage-month-menu" aria-haspopup="menu" aria-expanded="false">${icon('calendar')}<span data-usage-month-label>${esc(monthLabel)}</span>${icon('chevron-down')}</button><div class="ws-usage-month-menu" data-usage-month-menu hidden role="menu">${monthOptions.map((option) => `<button type="button" data-action="usage-month-select" data-start="${esc(option.start)}" data-end="${esc(option.end)}" role="menuitem">${esc(option.label)}</button>`).join('')}<button type="button" data-action="usage-month-custom" role="menuitem">Custom range</button></div></div></div></header>${usageChart(series, currency)}</section>
         ${usageTable(sortedRows)}
       </div>`);
       attachCharts();
     } catch (error) {
-      if (token === app.routeToken) setContent(pageTitle('Dashboard', 'Track revenue, orders and customers.', dashboardHeadingActions()) + errorState(error));
+      if (token === app.routeToken) setContent(pageTitle('Dashboard', 'Demo data · Revenue, orders and customers.', dashboardHeadingActions()) + errorState(error));
     }
   }
 
@@ -970,19 +986,21 @@
     const token = ++app.routeToken;
     setContent(pageTitle('Storefront', 'Design, preview and publish your customer-facing store.') + skeleton());
     try {
-      const [storeData, templateData] = await Promise.all([request('/api/store'), request('/api/templates')]);
+      const [storeData, templateData, storeProductsData] = await Promise.all([request('/api/store'), request('/api/templates'), request('/api/store/products')]);
       if (token !== app.routeToken) return;
       const store = storeData?.store || storeData || {};
       app.cache.store = store || {};
       app.cache.templates = list(templateData, 'templates');
+      app.cache.storeProducts = list(storeProductsData, 'products');
       const storeTheme = store?.theme || {};
       const accent = storeTheme.accent || storeTheme.accentColor || '#168CFF';
       const heroImage = storeTheme.heroImage || '';
-      const liveUrl = store?.url || store?.publicUrl || `${location.origin}/store.html`;
+      const liveUrl = new URL(store?.url || store?.publicUrl || `${location.origin}/store.html`, location.origin).href;
       setContent(pageTitle('Storefront', 'Design, preview and publish your customer-facing store.', `${button('Copy store link', 'copy-store-link', { icon: 'link-external' })}${button('Open live store', 'open-store', { icon: 'link-external' })}${button(store?.published ? 'Publish updates' : 'Publish store', 'publish-store', { kind: 'primary', icon: 'link-external' })}`)
         + `<div class="ws-store-grid"><section class="ws-panel"><header><div><span class="ws-eyebrow">Store editor</span><h2>Brand and sales page</h2></div>${badge(store?.published ? 'Published' : 'Draft')}</header>
-          <form class="ws-form" data-form="store">${formField('Store name', 'name', { value: store?.name || '', required: true })}${formField('Headline', 'tagline', { value: store?.tagline || '', required: true })}${formField('Description', 'description', { type: 'textarea', value: store?.description || '' })}<div class="ws-form-row">${formField('Store slug', 'slug', { value: store?.slug || '' })}${formField('Accent colour', 'accent', { type: 'color', value: accent })}</div>${formField('Logo URL', 'logoUrl', { type: 'url', value: store?.logoUrl || '' })}${formField('Hero image URL', 'heroImage', { type: 'url', value: heroImage })}<div class="ws-form-actions"><span class="ws-muted">Changes update the preview instantly.</span><button class="ws-button ws-button--primary" type="submit">Save storefront</button></div></form>
+          <form class="ws-form" data-form="store">${formField('Store name', 'name', { value: store?.name || '', required: true })}${formField('Headline', 'tagline', { value: store?.tagline || '', required: true })}${formField('Description', 'description', { type: 'textarea', value: store?.description || '' })}<div class="ws-form-row">${formField('Store slug (public URL)', 'slug', { value: store?.slug || '' })}${formField('Accent colour', 'accent', { type: 'color', value: accent })}</div>${formField('Logo URL', 'logoUrl', { type: 'url', value: store?.logoUrl || '' })}${formField('Hero image URL', 'heroImage', { type: 'url', value: heroImage })}<div class="ws-form-actions"><span class="ws-muted">Changes update the preview instantly.</span><button class="ws-button ws-button--primary" type="submit">Save storefront</button></div></form><div class="ws-public-link"><span>Public link</span><code>${esc(new URL(liveUrl).pathname)}</code><button class="ws-button ws-button--ghost" type="button" data-action="copy-store-link">Copy</button></div>
         </section><aside class="ws-preview-column"><div class="ws-preview-label"><span>Live preview</span><small>Desktop storefront</small></div><div class="ws-store-preview" data-store-preview style="--preview-accent:${esc(accent)}"><div class="ws-preview-nav"><b data-preview-name>${esc(store?.name || 'Your store')}</b><span>Products&nbsp;&nbsp; About</span></div><div class="ws-preview-hero">${heroImage ? `<img data-preview-image src="${esc(heroImage)}" alt="">` : '<div class="ws-preview-art"></div>'}<span>Digital products, made simple</span><h3 data-preview-headline>${esc(store?.tagline || 'Everything you need to grow your creative business.')}</h3><p data-preview-description>${esc(store?.description || 'Premium resources, instant delivery and secure checkout.')}</p><i>Explore products</i></div></div><input type="hidden" data-store-url value="${esc(liveUrl)}"></aside></div>
+        <section class="ws-panel ws-store-products-panel"><header><div><span class="ws-eyebrow">Store catalogue</span><h2>Products shown on your public page</h2><p class="ws-panel-subtitle">Add, remove and order products here. Changes become public when you publish updates.</p></div><span class="ws-muted">${integer(app.cache.storeProducts.length)} associated</span></header>${storeProductManager(app.cache.storeProducts)}</section>
         <section class="ws-panel"><header><div><span class="ws-eyebrow">Templates</span><h2>Start from a proven layout</h2></div></header>${templateGrid(app.cache.templates)}</section>`);
       bindStorePreview();
     } catch (error) {
@@ -993,6 +1011,14 @@
   function templateGrid(templates) {
     if (!templates.length) return emptyState('No templates available', 'Templates will appear here when they are added to your workspace.');
     return `<div class="ws-template-grid">${templates.map((template, index) => `<article class="ws-template-card"><div class="ws-template-art ws-template-art--${index % 4}"><i></i><span></span><b></b></div><div><span><b>${esc(template.name || 'Store template')}</b><small>${esc(template.description || template.category || 'Conversion-focused storefront')}</small></span>${button('Apply', 'apply-template', { id: template.id })}</div></article>`).join('')}</div>`;
+  }
+
+  function storeProductManager(products) {
+    if (!products.length) return emptyState('No products connected', 'Create a product, then add it to this storefront before publishing.', button('New product', 'new-product', { kind: 'primary', icon: 'plus' }));
+    return `<div class="ws-table-wrap"><table class="ws-table"><thead><tr><th>Product</th><th>Price</th><th>Product status</th><th>Public page</th><th class="ws-align-right">Action</th></tr></thead><tbody>${products.map((product) => {
+      const associated = product.inStore !== false;
+      return `<tr><td><div class="ws-product-cell"><span class="ws-product-thumb">${product.thumbnailUrl ? `<img src="${esc(product.thumbnailUrl)}" alt="">` : icon('cube')}</span><span><b>${esc(product.name || 'Untitled product')}</b><small>${esc(product.category || 'Digital product')}</small></span></div></td><td><b>${money(product.price, product.currency || 'EUR')}</b></td><td>${badge(product.status || 'Draft')}</td><td>${associated ? badge(product.featured ? 'Featured' : 'Included', 'success') : badge('Hidden')}</td><td class="ws-align-right">${button(associated ? 'Remove' : 'Add', 'toggle-store-product', { id: product.id, kind: associated ? 'ghost' : 'primary', data: { associated } })}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
   }
 
   function bindStorePreview() {
@@ -1016,14 +1042,14 @@
       if (token !== app.routeToken) return;
       const products = list(data, 'products');
       app.cache.products = products;
-      setContent(pageTitle('Products', 'Create, price and deliver every digital product.', button('New product', 'new-product', { kind: 'primary', icon: 'plus' })) + (products.length ? `<section class="ws-panel ws-table-panel"><header><div><span class="ws-eyebrow">Catalogue</span><h2>${products.length} product${products.length === 1 ? '' : 's'}</h2></div><span class="ws-muted">Digital delivery is automatic after payment.</span></header><div class="ws-table-wrap"><table class="ws-table"><thead><tr><th>Product</th><th>Price</th><th>Status</th><th>Sales</th><th class="ws-align-right">Actions</th></tr></thead><tbody>${products.map((product) => `<tr><td><div class="ws-product-cell"><span class="ws-product-thumb">${product.thumbnailUrl ? `<img src="${esc(product.thumbnailUrl)}" alt="">` : icon('cube')}</span><span><b>${esc(product.name || 'Untitled product')}</b><small>${esc(product.category || 'Digital product')}</small></span></div></td><td><b>${money(product.price, product.currency || 'EUR')}</b></td><td>${badge(product.status || (product.active === false ? 'Draft' : 'Active'))}</td><td>${integer(valueOf(product, ['sales', 'orderCount'], 0))}</td><td class="ws-align-right"><div class="ws-row-actions">${button('Edit', 'edit-product', { id: product.id })}${button('Archive', 'delete-product', { id: product.id, kind: 'danger' })}</div></td></tr>`).join('')}</tbody></table></div></section>` : emptyState('Create your first product', 'Add a file, course, template, membership or service and start selling.', button('New product', 'new-product', { kind: 'primary' }))));
+      setContent(pageTitle('Products', 'Create, price and deliver every digital product.', button('New product', 'new-product', { kind: 'primary', icon: 'plus' })) + (products.length ? `<section class="ws-panel ws-table-panel"><header><div><span class="ws-eyebrow">Catalogue</span><h2>${products.length} product${products.length === 1 ? '' : 's'}</h2></div><span class="ws-muted">Digital delivery is automatic after payment.</span></header><div class="ws-table-wrap"><table class="ws-table"><thead><tr><th>Product</th><th>Price</th><th>Status</th><th>Storefront</th><th>Sales</th><th class="ws-align-right">Actions</th></tr></thead><tbody>${products.map((product) => { const associated = product.inStore !== false; return `<tr><td><div class="ws-product-cell"><span class="ws-product-thumb">${product.thumbnailUrl ? `<img src="${esc(product.thumbnailUrl)}" alt="">` : icon('cube')}</span><span><b>${esc(product.name || 'Untitled product')}</b><small>${esc(product.category || 'Digital product')}</small></span></div></td><td><b>${money(product.price, product.currency || 'EUR')}</b></td><td>${badge(product.status || (product.active === false ? 'Draft' : 'Active'))}</td><td>${associated ? badge('Included', 'success') : badge('Hidden')}</td><td>${integer(valueOf(product, ['sales', 'orderCount'], 0))}</td><td class="ws-align-right"><div class="ws-row-actions">${button('Edit', 'edit-product', { id: product.id })}${button(associated ? 'Remove' : 'Add', 'toggle-store-product', { id: product.id, kind: 'ghost', data: { associated } })}${button('Archive', 'delete-product', { id: product.id, kind: 'danger' })}</div></td></tr>`; }).join('')}</tbody></table></div></section>` : emptyState('Create your first product', 'Add a file, course, template, membership or service and start selling.', button('New product', 'new-product', { kind: 'primary' }))));
     } catch (error) {
       if (token === app.routeToken) setContent(pageTitle('Products', 'Create, price and deliver every digital product.', button('New product', 'new-product', { kind: 'primary', icon: 'plus' })) + errorState(error));
     }
   }
 
   function productModal(product = {}) {
-    showModal(product.id ? 'Edit product' : 'New product', `<form class="ws-form" data-form="product" data-id="${esc(product.id || '')}">${formField('Product name', 'name', { value: product.name || '', required: true })}<div class="ws-form-row">${formField('Price (EUR)', 'price', { type: 'number', value: product.price ?? '', min: 0, step: '0.01', required: true })}${formField('Category', 'category', { type: 'select', value: product.category || 'Digital download', options: [['Digital download', 'Digital download'], ['Course', 'Course'], ['Membership', 'Membership'], ['Service', 'Service'], ['Bundle', 'Bundle']] })}</div>${formField('Description', 'description', { type: 'textarea', value: product.description || '', required: true })}${formField('Delivery file', 'file', { type: 'file', help: product.assetPath ? `Current file: ${product.assetPath}` : 'Uploaded securely and delivered after checkout.' })}${formField('Status', 'status', { type: 'select', value: product.status || 'active', options: product.id ? [['active', 'Active'], ['draft', 'Draft'], ['archived', 'Archived']] : [['active', 'Active'], ['draft', 'Draft']] })}${modalSubmit(product.id ? 'Save changes' : 'Create product')}</form>`, 'Catalogue');
+    showModal(product.id ? 'Edit product' : 'New product', `<form class="ws-form" data-form="product" data-id="${esc(product.id || '')}">${formField('Product name', 'name', { value: product.name || '', required: true })}<div class="ws-form-row">${formField('Price (EUR)', 'price', { type: 'number', value: product.price ?? '', min: 0, step: '0.01', required: true })}${formField('Category', 'category', { type: 'select', value: product.category || 'Digital download', options: [['Digital download', 'Digital download'], ['Course', 'Course'], ['Membership', 'Membership'], ['Service', 'Service'], ['Bundle', 'Bundle']] })}</div>${formField('Description', 'description', { type: 'textarea', value: product.description || '', required: true })}${formField('Delivery file', 'file', { type: 'file', help: product.assetPath ? `Current file: ${product.assetPath}` : 'Uploaded securely and delivered after checkout.' })}${formField('Status', 'status', { type: 'select', value: product.status || 'active', options: product.id ? [['active', 'Active'], ['draft', 'Draft'], ['archived', 'Archived']] : [['active', 'Active'], ['draft', 'Draft']] })}<label class="ws-check"><input type="checkbox" name="inStore"${product.inStore !== false ? ' checked' : ''}> <span>Show this product on my public storefront</span></label><p class="ws-field-help">The product is linked to the current store and appears after the next publication.</p>${modalSubmit(product.id ? 'Save changes' : 'Create product')}</form>`, 'Catalogue');
   }
 
   async function renderOrders() {
@@ -1207,11 +1233,22 @@
     const token = ++app.routeToken;
     setContent(pageTitle('Integrations', 'Connect the tools that power your store and workflow.') + skeleton());
     try {
-      const data = await request('/api/integrations');
+      const [data, paymentStatus] = await Promise.all([
+        request('/api/integrations'),
+        request('/api/payments/connect/status').catch(() => ({ mode: 'demo', configured: false, connected: false, status: 'not_configured', platformFeePercent: 8 }))
+      ]);
       if (token !== app.routeToken) return;
       const integrations = list(data, 'integrations');
       app.cache.integrations = integrations;
-      setContent(pageTitle('Integrations', 'Connect the tools that power your store and workflow.') + `<div class="ws-notice ws-demo-notice">${icon('help')}<span><b>Demo connections</b> These switches save a local demo state. A real connection requires provider credentials and OAuth.</span></div>` + (integrations.length ? `<div class="ws-integration-grid">${integrations.map((integration) => { const connected = integration.status === 'connected' || integration.connected || integration.enabled; return `<article class="ws-integration-card"><span class="ws-integration-logo">${integration.logo ? `<img src="${esc(integration.logo)}" alt="">` : esc(initials(integration.name))}</span><div><b>${esc(integration.name || 'Integration')}</b><p>${esc(integration.description || 'Connect this service to Shopway.')}</p><small>${connected ? 'Demo connection enabled · saved locally' : 'Demo connection disabled'}</small></div><label class="ws-switch"><input type="checkbox" data-integration-toggle="${esc(integration.id)}"${connected ? ' checked' : ''}><span></span><em>${connected ? 'Demo on' : 'Off'}</em></label></article>`; }).join('')}</div>` : emptyState('No integrations available', 'Available connections will appear here.')));
+      const paymentReady = paymentStatus.status === 'ready';
+      const paymentCopy = paymentStatus.mode === 'stripe'
+        ? (paymentReady ? 'Stripe Connect est prêt : les paiements sont routés au créateur et la commission Shopway est prélevée automatiquement.' : 'Terminez la vérification Stripe pour recevoir des paiements réels et déclencher les reversements.')
+        : 'Mode démo actif. Ajoutez les variables Stripe sur le déploiement pour activer les paiements réels.';
+      const paymentAction = paymentStatus.mode === 'stripe'
+        ? (paymentReady ? '<span class="ws-badge ws-badge--success">Prêt à vendre</span>' : button('Connecter Stripe', 'connect-stripe', { kind: 'primary' }))
+        : '<span class="ws-badge">Configuration requise</span>';
+      const paymentsCard = `<section class="ws-panel ws-payment-card"><header><div><span class="ws-eyebrow">Paiements</span><h2>Stripe Connect</h2></div>${paymentAction}</header><p>${esc(paymentCopy)}</p><div class="ws-payment-meta"><span>Commission Shopway</span><b>${percent(paymentStatus.platformFeePercent ?? 8)}</b><span>Reversement</span><b>Compte bancaire connecté</b></div></section>`;
+      setContent(pageTitle('Integrations', 'Connect the tools that power your store and workflow.') + paymentsCard + `<div class="ws-notice ws-demo-notice">${icon('help')}<span><b>Autres connexions</b> Ces interrupteurs enregistrent une configuration locale. Les clés et OAuth de production se configurent ensuite par fournisseur.</span></div>` + (integrations.length ? `<div class="ws-integration-grid">${integrations.map((integration) => { const connected = integration.status === 'connected' || integration.connected || integration.enabled; return `<article class="ws-integration-card"><span class="ws-integration-logo">${integration.logo ? `<img src="${esc(integration.logo)}" alt="">` : esc(initials(integration.name))}</span><div><b>${esc(integration.name || 'Integration')}</b><p>${esc(integration.description || 'Connect this service to Shopway.')}</p><small>${connected ? 'Demo connection enabled · saved locally' : 'Demo connection disabled'}</small></div><label class="ws-switch"><input type="checkbox" data-integration-toggle="${esc(integration.id)}"${connected ? ' checked' : ''}><span></span><em>${connected ? 'Demo on' : 'Off'}</em></label></article>`; }).join('')}</div>` : emptyState('No integrations available', 'Available connections will appear here.')));
     } catch (error) {
       if (token === app.routeToken) setContent(pageTitle('Integrations', 'Connect the tools that power your store and workflow.') + errorState(error));
     }
@@ -1348,10 +1385,26 @@
     integrations: renderIntegrations, settings: renderSettings, 'admin-lab': renderAdminLab
   };
 
+  const creatorUI = localCreator && window.shopwayCreator({
+    request, icon, esc, formField, pageTitle, toast, showModal, closeModal, navigate,
+    setContent, skeleton, errorState, app
+  });
   function renderPage() {
+    const token = ++app.routeToken;
+    if (creatorUI) creatorUI.stop();
+    window.shopwayPrivate?.controls();
+    const shell = $('.ws-app');
+    if (shell) {
+      const desk = localCreator && ['overview', 'today'].includes(app.page);
+      if (desk) shell.dataset.desk = app.page;
+      else delete shell.dataset.desk;
+      const search = $('[data-sidebar-search]');
+      if (search) search.placeholder = desk ? 'Rechercher' : 'Search menu';
+    }
     stopRewardsLiveTicker();
     if (app.chartCleanup) { app.chartCleanup(); app.chartCleanup = null; }
-    renderers[app.page]?.();
+    if (creatorPages.some(([page]) => page === app.page)) creatorUI.render(token);
+    else renderers[app.page]?.();
     $('#ws-content')?.focus({ preventScroll: true });
   }
 
@@ -1395,7 +1448,8 @@
   }
 
   function openStoreLink() {
-    return $('[data-store-url]')?.value || app.cache.store?.url || app.cache.store?.publicUrl || `${location.origin}/store.html`;
+    const value = $('[data-store-url]')?.value || app.cache.store?.url || app.cache.store?.publicUrl || '/store.html';
+    try { return new URL(value, location.origin).href; } catch { return `${location.origin}/store.html`; }
   }
 
   async function handleAction(buttonNode) {
@@ -1500,6 +1554,22 @@
       try { await navigator.clipboard.writeText(location.href); toast('Dashboard link copied'); } catch { toast('Copy is unavailable in this browser', 'error'); }
       return;
     }
+    if (action === 'connect-stripe') {
+      buttonNode.disabled = true;
+      try {
+        const result = await request('/api/payments/connect/onboard', { method: 'POST' });
+        if (result.url) {
+          window.location.href = result.url;
+          return;
+        }
+        toast(result.message || 'Stripe est encore en mode démo.', result.configured === false ? 'error' : 'info');
+        renderIntegrations();
+      } catch (error) {
+        buttonNode.disabled = false;
+        toast(error.message, 'error');
+      }
+      return;
+    }
     if (action === 'rewards-link') {
       try { await navigator.clipboard.writeText(location.href); toast('Dashboard link copied'); } catch { toast('Copy is unavailable in this browser', 'error'); }
       return;
@@ -1580,6 +1650,18 @@
       if (!confirm('Archive this product? It will be removed from the active catalogue.')) return;
       try { await request(`/api/products/${encodeURIComponent(id)}`, { method: 'DELETE' }); toast('Product archived'); renderProducts(); } catch (error) { toast(error.message, 'error'); }
       return;
+    }
+    if (action === 'toggle-store-product') {
+      const associated = buttonNode.dataset.associated === 'true';
+      try {
+        if (associated) await request(`/api/store/products/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        else await request('/api/store/products', { method: 'POST', body: { productId: id } });
+      } catch (error) {
+        toast(error.message, 'error');
+        return;
+      }
+      toast(associated ? 'Product removed from storefront' : 'Product added to storefront');
+      return app.page === 'products' ? renderProducts() : renderStorefront();
     }
     if (action === 'copy-store-link') {
       try { await navigator.clipboard.writeText(openStoreLink()); toast('Store link copied'); } catch { toast('Copy is unavailable in this browser', 'error'); }
@@ -1673,11 +1755,11 @@
           const uploaded = await request(`/api/uploads?filename=${encodeURIComponent(file.name)}`, { method: 'POST', body: file, raw: true });
           assetPath = uploaded?.upload?.assetPath || uploaded?.assetPath || uploaded?.path || (typeof uploaded === 'string' ? uploaded : '');
         }
-        const payload = { ...data, price: num(data.price), ...(assetPath ? { assetPath } : {}) };
+        const payload = { ...data, price: num(data.price), inStore: Boolean(form.elements.inStore?.checked), ...(assetPath ? { assetPath } : {}) };
         delete payload.file;
         const id = form.dataset.id;
         await request(id ? `/api/products/${encodeURIComponent(id)}` : '/api/products', { method: id ? 'PATCH' : 'POST', body: payload });
-        closeModal(); toast(id ? 'Product updated' : 'Product created'); return renderProducts();
+        closeModal(); toast(id ? 'Product updated' : 'Product created'); return app.page === 'storefront' ? renderStorefront() : renderProducts();
       }
       if (type === 'order-filter') {
         app.orderSearch = data.search || ''; app.orderStatus = data.status || ''; app.orderProduct = data.product || ''; app.orderPage = 0; return renderOrders();
@@ -1806,11 +1888,12 @@
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); $('[data-global-search]')?.focus(); }
       if (event.key === 'Escape') { $('[data-search-results]')?.setAttribute('hidden', ''); $('[data-create-menu]')?.setAttribute('hidden', ''); closeDrawer(); }
     });
-    window.addEventListener('popstate', () => { app.page = currentPage(); updateActiveNavigation(); renderPage(); });
+    window.addEventListener('popstate', () => navigate(currentPage(), true));
     $('[data-modal]')?.addEventListener('click', (event) => { if (event.target.matches('[data-modal]')) closeModal(); });
   }
 
-  function boot() {
+  async function boot() {
+    if(window.shopwayPrivate){try{await window.shopwayPrivate.session;}catch{location.replace('/login.html');return;}}
     const existing = $('main.app-shell') || $('main');
     if (!existing || $('.ws-app')) return;
     app.page = currentPage();

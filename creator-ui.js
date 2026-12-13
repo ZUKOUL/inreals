@@ -1,0 +1,755 @@
+'use strict';
+window.shopwayCreator = function ({
+  request,
+  icon,
+  esc,
+  formField,
+  pageTitle,
+  toast,
+  showModal,
+  closeModal,
+  navigate,
+  setContent,
+  skeleton,
+  errorState,
+  app,
+}) {
+  let data,
+    selected = 'lio',
+    sourceId = '',
+    runId = '',
+    result,
+    timer;
+  const api = (path, body, method = body ? 'POST' : 'GET') =>
+    request('/api/creator/' + path, {
+      method,
+      body,
+      headers: { 'X-Shopway': 'creator' },
+    });
+  const date = (str) =>
+    new Date(str).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' });
+  const euros = (amount) =>
+    amount == null ? '—' : (amount / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 6 }) + ' €';
+  const actions = (html) => '<div class="cr-actions">' + html + '</div>';
+  const stack = (html) => '<div class="cr-stack">' + html + '</div>';
+  const grid = (html) => '<div class="cr-grid">' + html + '</div>';
+  const row = (html, right = '') => '<div class="cr-row"><div>' + html + '</div>' + actions(right) + '</div>';
+  const panel = (title, html, right = '') =>
+    `<section class="ws-panel"><header><h2>${esc(title)}</h2>${actions(right)}</header>${html}</section>`;
+  const msg = (text) => '<p class="cr-message">' + esc(text) + '</p>';
+  const button = (label, cmd, key = '', primary = false, symbol = '') =>
+    `<button type="button" class="ws-button ws-button--${primary ? 'primary' : 'secondary'}" data-cr="${cmd}" data-key="${esc(key)}">${symbol ? icon(symbol) : ''}${esc(label)}</button>`;
+  const small = (label, cmd, key = '') =>
+    `<button type="button" class="cr-text" data-cr="${cmd}" data-key="${esc(key)}">${esc(label)}</button>`;
+  const field = (label, name, value = '', options = {}) =>
+    formField(label, name, { value, required: true, ...options });
+  const select = (label, name, value, options, required = true) =>
+    field(label, name, value, { type: 'select', options, required });
+  const number = (label, name, value, min, max, required = true) =>
+    field(label, name, value, { type: 'number', min, max, required });
+  const textarea = (label, name, value = '', required = true) =>
+    field(label, name, value, { type: 'textarea', required });
+  const form = (
+    cmd,
+    html,
+    label,
+    key = ''
+  ) => `<form class="cr-form" data-cr-form="${cmd}" data-key="${esc(key)}">${html}
+    <p role="alert" hidden></p><div class="cr-actions"><button class="ws-button ws-button--primary" type="submit">${esc(label)}</button></div></form>`;
+  const modal = (title, cmd, html, label = 'Enregistrer', key = '') =>
+    showModal(title, form(cmd, html, label, key), 'Shopway');
+  const profile = () => data.avatars.find((a) => a.id === selected);
+  const owner = (key) => data.avatars.find((a) => a.id === key)?.name || '—';
+  const mine = (list) => list.filter((item) => item.avatar === selected);
+  const avatarSelect = () =>
+    select(
+      'Avatar',
+      'avatar',
+      selected,
+      data.avatars.map((a) => [a.id, a.name])
+    );
+  const tabs = () =>
+    `<div class="cr-tabs" aria-label="Avatar actif">${data.avatars
+      .map(
+        (a) =>
+          `<button type="button" aria-pressed="${selected === a.id}" data-cr="switch" data-key="${esc(a.id)}">${esc(a.name)}</button>`
+      )
+      .join('')}</div>`;
+  const competitorSelect = (label, placeholder, value = '') =>
+    select(
+      label,
+      'competitor',
+      value,
+      [['', placeholder], ...mine(data.competitors).map((c) => [c.id, c.name + ' · ' + c.platform])],
+      false
+    );
+  const tag = (key) => `<span class="cr-tag" data-avatar="${esc(key)}">${esc(owner(key))}</span>`;
+  const link = (url, label) =>
+    url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>` : esc(label);
+  const labels = {
+    carry: 'Reprise du',
+    create: 'Ajout',
+    done: 'Terminée',
+    open: 'Rouverte',
+    reject: 'Refusée',
+    defer: 'Reportée',
+    lock: 'Verrouillée',
+    unlock: 'Déverrouillée',
+    up: 'Remontée',
+    down: 'Descendue',
+  };
+  function activity() {
+    const {day,history,events}=data.today;
+    const calendar=Array.from({ length:98 }, (_,i)=>{
+      const d=new Date(Date.parse(day)-(97-i)*86400000).toISOString().slice(0,10);
+      const n=history.find(h=>h.day===d)?.done||0;
+      const label=date(d)+' · '+n+' terminée(s)';
+      return '<button data-cr="cell" data-key="'+d+'" title="'+label+'" aria-label="'+label+'" data-level="'+Math.min(n,4)+'"></button>';
+    }).join('');
+    return '<div class="cr-activity"><span data-cell-label>14 dernières semaines</span><div class="cr-heat">'+calendar+'</div></div>'+
+      '<details class="cr-log"><summary>Historique des tâches</summary>'+events.map(e=>row(esc(e.title)+' · '+esc(labels[e.action]||e.action)+' '+esc(e.detail),date(e.created))).join('')+'</details>';
+  }
+  function avatars() {
+    const a = profile();
+    return (
+      pageTitle(
+        'Avatar Hub',
+        'Identité, audience et mémoire éditoriale.',
+        button('Ajouter un avatar', 'new-avatar', '', false, 'plus')
+      ) +
+      tabs() +
+      grid(
+        panel(
+          a.name,
+          stack(
+            [
+              ['Audience', a.audience],
+              ['Ton', a.tone],
+              ['Niche', a.niche],
+              ['Règles', a.rules],
+              ['Produit', a.product],
+            ]
+              .map(([k, v]) => `<div><small>${k}</small><p>${esc(v)}</p></div>`)
+              .join('')
+          ),
+          button('Modifier', 'edit-avatar')
+        ) +
+          panel(
+            'Mémoire',
+            mine(data.memories)
+              .map((n) =>
+                row(
+                  `<small>${esc(n.kind)} · ${n.confidence} %</small><p>${esc(n.body)}</p><small>${esc(n.origin)} · ${date(n.created)}</small>`,
+                  small('Supprimer', 'delete', 'memories/' + n.id)
+                )
+              )
+              .join('') || msg('Ajoute un fait, une règle ou une hypothèse avec sa source.'),
+            button('Ajouter une note', 'new-note')
+          )
+      ) +
+      actions(small('Exporter les données Creator', 'export-all'))
+    );
+  }
+  function sourceFields(initial = {}) {
+    return (
+      grid(
+        field('Titre (facultatif)', 'title', initial.title, { required: false }) +
+          competitorSelect('Compte suivi', 'Sans compte associé', initial.competitor)
+      ) +
+      field('Lien YouTube, TikTok ou Reels', 'url', initial.url || '', {
+        type: 'url',
+        placeholder: 'https://…',
+        required: false,
+      }) +
+      field('Vidéo autorisée · MP4 ou MOV, 12 Mo et 3 min maximum', 'file', '', {
+        type: 'file',
+        required: false,
+      }) +
+      textarea('Transcription seule ou en complément', 'transcript', '', false) +
+      '<small>Priorité au fichier, puis au texte, puis à YouTube. Pour TikTok et Reels, ajoute une vidéo ou du texte pour lancer l’analyse.</small>' +
+      '<label class="cr-consent"><input type="checkbox" name="authorized" required> Je dispose des droits pour utiliser cette source.</label>'
+    );
+  }
+  function references() {
+    const refs = mine(data.sources);
+    return (
+      pageTitle(
+        'Références',
+        'Comptes et vidéos enregistrés manuellement.',
+        button('Ajouter une référence', 'new-source', '', true, 'plus')
+      ) +
+      tabs() +
+      panel(
+        'Comptes suivis',
+        mine(data.competitors)
+          .map((c) =>
+            row(
+              link(c.url, c.name) + ' · ' + esc(c.platform),
+              small('Supprimer', 'delete', 'competitors/' + c.id)
+            )
+          )
+          .join('') || msg('Aucun compte pour cet avatar.'),
+        button('Ajouter un concurrent', 'new-account')
+      ) +
+      panel(
+        'Bibliothèque vidéo',
+        refs
+          .map((s) =>
+            row(
+              `<b>${link(s.url, s.title)}</b>
+        <p>${esc(s.platform)} · ${esc(data.competitors.find((c) => c.id === s.competitor)?.name || 'Sans compte')} · ${date(s.consentAt)}</p>`,
+              small('Supprimer', 'delete', 'sources/' + s.id) +
+                (s.modality === 'link'
+                  ? button('Joindre un média', 'attach', s.id)
+                  : button('Ouvrir dans le Studio', 'choose', s.id))
+            )
+          )
+          .join('') || msg('Les vidéos, liens et transcriptions seront conservés ici.')
+      )
+    );
+  }
+  function growth() {
+    const rows = mine(data.snapshots);
+    return (
+      pageTitle(
+        'Growth Engine',
+        'Relevés manuels à âge égal, par compte et plateforme.',
+        button('Ajouter un relevé', 'new-snapshot', '', true, 'plus')
+      ) +
+      tabs() +
+      panel(
+        'Performance des vidéos',
+        rows
+          .map((r) => {
+            const author = data.competitors.find((c) => c.id === r.competitor)?.name || profile().name;
+            const signal =
+              r.ratio == null
+                ? r.n < 3
+                  ? 'Il faut au moins trois autres vidéos comparables.'
+                  : 'Médiane nulle, ratio indisponible.'
+                : r.ratio.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) +
+                  '× la médiane de ' +
+                  r.median +
+                  ' vues · ' +
+                  r.n +
+                  ' autres vidéos' +
+                  (r.n < 10 ? ' · signal faible' : '');
+            return row(
+              `<b>${esc(author)} · ${link(r.url, r.platform)} · ${date(r.published)} · ${r.hours} h</b>
+          <p>${r.views.toLocaleString('fr-FR')} vues · ${r.likes ?? '—'} mentions J’aime · ${r.sales ?? '—'} ventes
+          ${r.perHour == null ? '' : ' · ' + r.perHour.toFixed(1) + ' vues/h depuis le relevé précédent'}</p>
+          <small>${esc(signal)}</small>${r.suggestion ? '<p class="cr-signal">' + esc(r.suggestion) + '</p>' : ''}`,
+              small('Supprimer', 'delete', 'snapshots/' + r.id)
+            );
+          })
+          .join('') || msg('Aucun relevé. Compare tes vidéos à 24 h, 7 jours, 10 jours ou 30 jours.')
+      )
+    );
+  }
+  const stateLabel = (r) =>
+    ({
+      queued: 'En attente',
+      running: r.stage === 'analysis' ? 'Analyse en cours' : 'Rédaction en cours',
+      done: 'À relire',
+      failed: 'Interrompue',
+    })[r.status];
+  const variantName = { principal: 'Principal', hook: 'Autre accroche', court: 'Version courte' };
+  const copyText = (v) => [v.hook, v.script, v.cta].join('\n\n');
+  const sourceFor = (key) => data.sources.find((s) => s.id === key);
+  function output() {
+    const { analysis: a, pack, context: c, mode, status, stage, source, error, attempts, calls } = result;
+    const s = sourceFor(source);
+    const total = calls.reduce((sum, r) => sum + r.micros, 0);
+    const log = `<details class="cr-log"><summary>Journal · ${calls.length} appel(s) · ${euros(total)} estimés</summary>
+      <p>${esc(result.id)} · ${esc(result.version)} · essai ${attempts}/3</p>
+      ${calls
+        .map((r) =>
+          row(
+            `<b>${esc(r.stage)} · ${esc(r.provider)} / ${esc(r.model)}</b>
+        <p>${esc(r.error || r.status)} · ${r.ms ?? '—'} ms · ${r.input ?? '—'} / ${r.output ?? '—'} tokens</p>`,
+            euros(r.micros)
+          )
+        )
+        .join('')}</details>`;
+    const banner = stack(
+      `<b>${mode === 'demo' ? 'Démo locale · Aucun média analysé, aucun appel externe' : 'API réelle · ' + esc(s.modality === 'text' ? 'Texte uniquement' : 'Multimodal')} · ${stateLabel(result)}</b>
+      <p>${link(s.url, s.title)} · ${esc(c.avatar.name)} · ${esc(c.product)} · ${esc(c.objective)}</p>
+      ${error ? '<p role="alert">' + esc(error) + '</p>' : ''}` +
+        actions(
+          (status === 'failed' && attempts < 3
+            ? button(stage === 'writing' ? 'Relancer la rédaction' : 'Réessayer', 'retry', result.id)
+            : '') +
+            (['queued', 'running'].includes(status) ? button('Annuler', 'cancel', result.id) : '') +
+            (a ? button('Exporter en JSON', 'export-run', '', false, 'download') : '')
+        )
+    );
+    const analysis = a
+      ? panel(
+          'Format et narration',
+          stack(`
+      <b>${esc(a.format.name)} · ${esc(a.language)}${a.durationSec ? ' · ' + a.durationSec + ' s' : ''}</b>
+      <p>${esc(a.format.mechanism)}</p><p>${esc(a.format.structure.join(' → '))}</p>
+      <p>Accroche · ${esc(a.hooks.join(' / ') || 'Indisponible')}</p><p>Rythme · ${esc(a.format.pace)}</p>
+      <p>Appel à l’action · ${esc(a.cta || 'Non identifié')}</p>
+      ${[...a.observations, ...a.format.shots, ...a.format.proof, ...a.evidence].map((t) => '<p>' + esc(t) + '</p>').join('')}
+      ${a.segments
+        .map(
+          (seg) => `<div><b>${seg.startSec} – ${seg.endSec} s · ${Math.round(seg.confidence * 100)} %</b>
+        <p>${esc(seg.visual)} · ${esc(seg.audio)} · ${esc(seg.text)}</p></div>`
+        )
+        .join('')}
+      <small>${esc(a.limitations.join(' '))}</small>`)
+        )
+      : '';
+    const scripts = pack
+      ? panel(
+          'Trois scripts',
+          stack(
+            `<p>${esc(pack.rationale)}</p><small>${esc([...pack.evidence, ...pack.warnings].join(' '))}</small>`
+          ) +
+            pack.variants
+              .map(
+                (v) => `<details class="cr-variant" ${v.type === 'principal' ? 'open' : ''}>
+        <summary>${variantName[v.type]} · ${v.durationSec} s</summary>
+        ${stack(
+          `<b>${esc(v.hook)}</b><p>${esc(v.script)}</p><p>${esc(v.cta)}</p>
+          <small>Plans · ${esc(v.storyboard.join(' → '))}</small><small>Visuel · ${esc(v.visualPrompt)}</small><small>Montage · ${esc(v.editing)}</small>` +
+            actions(
+              button('Modifier', 'edit-script', v.type) +
+                button('Copier', 'copy', v.type) +
+                button('Créer une tâche', 'produce', v.type)
+            )
+        )}</details>`
+              )
+              .join('')
+        )
+      : '';
+    return panel('Résultat', banner, button('Nouvelle analyse', 'reset')) + log + analysis + scripts;
+  }
+  function studio() {
+    const { live, models, budget: b, reserve } = data.config;
+    const refs = mine(data.sources);
+    const runs = data.runs.filter((r) => sourceFor(r.source)?.avatar === selected);
+    const history = panel(
+      'Exécutions',
+      runs
+        .map((r) =>
+          row(
+            `<b>${esc(sourceFor(r.source).title)}</b>
+      <p>${date(r.created)} · ${r.mode === 'demo' ? 'Démo' : 'API'} · ${stateLabel(r)} · ${euros(r.micros)}</p>`,
+            small('Ouvrir', 'view', r.id)
+          )
+        )
+        .join('') || msg('Aucune exécution pour cet avatar.')
+    );
+    const current = refs.find((s) => s.id === sourceId);
+    const source = select(
+      'Source',
+      'source',
+      current?.id || '',
+      [['', 'Nouvelle référence'], ...refs.map((s) => [s.id, s.title + ' · ' + s.platform])],
+      false
+    );
+    const creation = form(
+      'generate',
+      source +
+        (current
+          ? current.modality === 'link'
+            ? msg('Joins une vidéo ou un texte pour utiliser ce lien.') + sourceFields(current)
+            : msg(
+                'Source · ' +
+                  { file: 'vidéo locale', text: 'transcription seule', youtube: 'YouTube public' }[
+                    current.modality
+                  ]
+              )
+          : sourceFields()) +
+        grid(
+          field('Produit', 'product', profile().product) +
+            field('Objectif', 'objective', 'Expliquer une méthode concrète')
+        ) +
+        (live
+          ? select('Mode', 'mode', 'demo', [
+              ['demo', 'Démo locale · 0 €'],
+              ['live', 'API réelle · ' + models.join(' → ')],
+            ]) +
+            '<small>Estimation réservée au plus ' +
+            euros(reserve) +
+            ' par lancement. Validation avant envoi.</small>'
+          : '<small>Démo locale · Aucun média analysé. Les trois variantes sont des exemples issus de modèles de texte. Aucune dépense.</small>'),
+      'Analyser et créer trois scripts'
+    );
+    const ledger = data.calls.length
+      ? `<details class="cr-log"><summary>Journal de tous les avatars · ${euros(b.month)} estimés ce mois-ci</summary>${data.calls
+          .map((call) =>
+            row(
+              `<b>${esc(call.provider)} · ${esc(call.model)}</b><p>${date(call.created)} · ${esc(call.stage)} · ${esc(call.error || call.status)} · ${call.ms ?? '—'} ms</p>`,
+              euros(call.micros)
+            )
+          )
+          .join('')}</details>`
+      : '';
+    return (
+      pageTitle(
+        'Content Studio',
+        live
+          ? 'API configurée · Estimation du jour ' +
+              euros(b.today) +
+              ' / ' +
+              euros(b.daily) +
+              ' · Mois ' +
+              euros(b.month) +
+              ' / ' +
+              euros(b.monthly)
+          : 'Démo locale · API désactivées ou configuration incomplète.'
+      ) +
+      tabs() +
+      (result
+        ? output() + history
+        : `<div class="cr-studio">${panel('Brief de création', stack(creation))}<aside>${history}${ledger}</aside></div>`)
+    );
+  }
+
+  const desk=window.shopwayDesk({api,request,esc,icon,app,toast,navigate,choose,activity,labels,
+    state:()=>data, avatar:()=>selected, refresh:()=>render(app.routeToken,true), draw, action,
+    fields:{modal,field,number,select,textarea,grid}
+  });
+  const pages = { today:desk.today, overview:desk.overview, avatars, references, studio, growth };
+  const stop = () => clearTimeout(timer);
+  function draw() {
+    if (!pages[app.page]) return;
+    setContent('<div class="cr-page">' + pages[app.page]() + '</div>');
+    desk.mount();
+  }
+  async function render(token = app.routeToken, quiet = false) {
+    stop();
+    if (!quiet) setContent(skeleton());
+    try {
+      const current = await api('state');
+      if (token !== app.routeToken) return;
+      const key = runId;
+      const saved =
+        app.page === 'studio' && current.runs.some((r) => r.id === key) ? await api('runs/' + key) : null;
+      if (token !== app.routeToken || key !== runId) return;
+      data = current;
+      result = saved;
+      draw();
+      if (saved && ['running', 'queued'].includes(saved.status))
+        timer = setTimeout(() => render(token, true), 1200);
+    } catch (e) {
+      if (token === app.routeToken) setContent(errorState(e));
+    }
+  }
+
+  function download(name, payload) {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    );
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+  function approve(s) {
+    const { models, reserve, textReserve } = data.config;
+    return confirm(
+      'Envoyer la source, le profil et les notes sélectionnées à ' +
+        models.join(' puis ') +
+        ' ? Réservation estimée · ' +
+        euros(s.modality === 'text' ? textReserve : reserve) +
+        '. La facture réelle peut varier.'
+    );
+  }
+  function taskForm(title = '', minutes = 15) {
+    modal(
+      'Nouvelle tâche',
+      'task',
+      field('Tâche', 'title', title) +
+        grid(avatarSelect() + number('Durée en minutes', 'minutes', minutes, 1, 480)),
+      'Ajouter'
+    );
+  }
+  function choose(key) {
+    selected = key;
+    sourceId = runId = '';
+    result = null;
+    stop();
+  }
+  async function action(cmd, key) {
+    const token = app.routeToken;
+    if (cmd === 'growth') return navigate('growth');
+    if (cmd === 'switch') {
+      choose(key);
+      return draw();
+    }
+    if (cmd === 'new-task') return taskForm();
+    if (cmd === 'plan')
+      return modal(
+        'Compléter le plan',
+        'plan',
+        number('Temps total disponible en minutes', 'minutes', 60, 15, 480) +
+          '<small>Les tâches existantes sont conservées. Seules les suggestions manquantes qui tiennent dans ce temps seront ajoutées.</small>',
+        'Compléter'
+      );
+    if (cmd === 'cell') {
+      const count = data.today.history.find((h) => h.day === key)?.done || 0;
+      document.querySelector('[data-cell-label]').textContent = date(key) + ' · ' + count + ' terminée(s)';
+      return;
+    }
+    if (cmd === 'open-task') {
+      const t = data.today.schedule.find((item) => item.id === key);
+      choose(t.avatar);
+      if (sourceFor(t.evidence)) sourceId = t.evidence;
+      if(t.run) runId=t.run;
+      return navigate(t.action);
+    }
+    if (cmd === 'task-reject')
+      return modal('Refuser la suggestion', 'reject', field('Raison', 'reason'), 'Refuser', key);
+    if (cmd.startsWith('task-')) await api('tasks/' + key, { action: cmd.slice(5) }, 'PATCH');
+    if (cmd === 'edit-avatar' || cmd === 'new-avatar') {
+      const a = cmd === 'edit-avatar' ? profile() : {};
+      return modal(
+        a.id ? 'Modifier le profil' : 'Ajouter un avatar',
+        'profile',
+        grid(field('Nom', 'name', a.name) + field('Produit', 'product', a.product || 'AI Success Academy')) +
+          field('Niche', 'niche', a.niche) +
+          textarea('Audience', 'audience', a.audience) +
+          textarea('Ton', 'tone', a.tone) +
+          textarea('Règles', 'rules', a.rules),
+        'Enregistrer',
+        a.id
+      );
+    }
+    if (cmd === 'new-note')
+      return modal(
+        'Mémoire de ' + profile().name,
+        'memory',
+        textarea('Connaissance', 'body') +
+          field('Source', 'origin') +
+          grid(
+            select(
+              'Nature',
+              'kind',
+              'hypothèse',
+              ['fait', 'hypothèse', 'objection', 'règle'].map((v) => [v, v])
+            ) + number('Confiance (%)', 'confidence', 50, 0, 100)
+          )
+      );
+    if (cmd === 'new-account')
+      return modal(
+        'Suivre un compte',
+        'account',
+        field('Nom', 'name') + field('URL du profil public', 'url', '', { type: 'url' })
+      );
+    if (cmd === 'new-source' || cmd === 'attach')
+      return modal('Référence de ' + profile().name, 'source', sourceFields(sourceFor(key)));
+    if (cmd === 'new-snapshot')
+      return modal(
+        'Relevé de performance',
+        'snapshot',
+        competitorSelect('Auteur', 'Mon compte · ' + profile().name) +
+          field('Lien de la vidéo', 'url', '', { type: 'url' }) +
+          grid(
+            field('Date de publication (heure locale)', 'published', '', { type: 'datetime-local' }) +
+              select('Âge au moment du relevé', 'hours', 24, [
+                [24, '24 h'],
+                [168, '7 jours'],
+                [240, '10 jours'],
+                [720, '30 jours'],
+              ])
+          ) +
+          number('Vues', 'views', '', 0, 1e12) +
+          grid(
+            number('Mentions J’aime', 'likes', '', 0, 1e12, false) +
+              number('Ventes personnelles', 'sales', '', 0, 1e12, false)
+          ) +
+          '<small>Laisse les valeurs inconnues vides. Les ventes ne concernent que ton propre compte.</small>'
+      );
+    if (cmd === 'delete') {
+      if (
+        !confirm(
+          'Supprimer cet élément ? La suppression d’une source efface aussi son fichier et ses analyses. Les coûts restent au journal.'
+        )
+      )
+        return;
+      await api(key, undefined, 'DELETE');
+    }
+    if (cmd === 'choose') {
+      choose(selected);
+      sourceId = key;
+      return navigate('studio');
+    }
+    if (cmd === 'reset') {
+      choose(selected);
+      return draw();
+    }
+    if (cmd === 'view') {
+      runId = key;
+      return render(token);
+    }
+    if (cmd === 'retry') {
+      if (result.mode === 'live' && !approve(sourceFor(result.source))) return;
+      await api('runs/' + key + '/retry', { approved: result.mode === 'live' });
+    }
+    if (cmd === 'cancel') await api('runs/' + key + '/cancel', {});
+    if (cmd === 'export-all') return download('shopway-creator', await api('export'));
+    if (cmd === 'export-run')
+      return download('shopway-' + runId, { ...result, reference: sourceFor(result.source) });
+    const v = result?.pack?.variants.find((v) => v.type === key);
+    if (cmd === 'copy') {
+      await navigator.clipboard.writeText(copyText(v));
+      return toast('Script copié');
+    }
+    if (cmd === 'produce') return taskForm(('Produire · ' + v.hook).slice(0, 160), 30);
+    if (cmd === 'edit-script')
+      return modal(
+        'Modifier le script',
+        'script',
+        field('Accroche', 'hook', v.hook) +
+          textarea('Narration', 'script', v.script) +
+          field('Appel à l’action', 'cta', v.cta) +
+          number('Durée en secondes', 'durationSec', v.durationSec, 1, 180) +
+          textarea('Un plan par ligne', 'storyboard', v.storyboard.join('\n')) +
+          textarea('Consigne visuelle', 'visualPrompt', v.visualPrompt) +
+          field('Montage', 'editing', v.editing),
+        'Enregistrer',
+        key
+      );
+    if (token === app.routeToken) await render(token, true);
+  }
+
+  async function saveSource(formData) {
+    const file = formData.get('file');
+    const body = { avatar: selected, authorized: formData.has('authorized') };
+    for (const k of ['competitor', 'title', 'url', 'transcript']) body[k] = formData.get(k) || '';
+    if (!body.title.trim())
+      body.title = (file?.name || body.url.split('?')[0] || body.transcript).trim().slice(0, 100);
+    if (!body.title) throw new Error('Choisis un fichier ou saisis un lien ou une transcription.');
+    if (!file?.name) return api('sources', body);
+    if (file.size > 12 * 1048576) throw new Error('La vidéo dépasse 12 Mo.');
+    const payload = new FormData();
+    for (const [k, v] of Object.entries(body)) payload.set(k, v);
+    payload.set('file', file);
+    return api('upload', payload);
+  }
+  async function submit(el) {
+    const token = app.routeToken;
+    const { crForm: cmd, key } = el.dataset;
+    const fd = new FormData(el);
+    const d = Object.fromEntries(fd);
+    if (cmd==='task-edit') await api('details/'+key,{...d,action:'edit',minutes:Number(d.minutes),priority:Number(d.priority)},'PATCH');
+    if (cmd === 'task') {const created=await api('tasks', { ...d, minutes: Number(d.minutes) });await desk.afterCreate(created.id);}
+    if (cmd === 'reject') await api('tasks/' + key, { action: 'reject', reason: d.reason }, 'PATCH');
+    if (cmd === 'plan') await api('plan', { minutes: Number(d.minutes) });
+    if (cmd === 'profile')
+      choose((await api(key ? 'avatars/' + key : 'avatars', d, key ? 'PATCH' : 'POST')).id);
+    if (cmd === 'memory') await api('memories', { ...d, avatar: selected, confidence: Number(d.confidence) });
+    if (cmd === 'account') await api('competitors', { ...d, avatar: selected });
+    if (cmd === 'source') await saveSource(fd);
+    if (cmd === 'snapshot')
+      await api('snapshots', {
+        ...d,
+        avatar: selected,
+        published: new Date(d.published).toISOString(),
+        hours: Number(d.hours),
+        views: Number(d.views),
+        likes: d.likes === '' ? null : Number(d.likes),
+        sales: d.sales === '' ? null : Number(d.sales),
+      });
+    if (cmd === 'script')
+      await api(
+        'runs/' + runId,
+        {
+          ...d,
+          type: key,
+          durationSec: Number(d.durationSec),
+          storyboard: d.storyboard.split('\n').filter((line) => line.trim()),
+        },
+        'PATCH'
+      );
+    if (cmd === 'generate') {
+      let s = sourceFor(d.source);
+      if (!s || s.modality === 'link') {
+        const saved = await saveSource(fd);
+        const snapshot = await api('state');
+        if (token !== app.routeToken) return;
+        data = snapshot;
+        sourceId = saved.id;
+        s = sourceFor(sourceId);
+        if (s.modality === 'link') {
+          toast('Lien enregistré. Ajoute le fichier ou le texte pour continuer.');
+          return draw();
+        }
+      }
+      const mode = d.mode || 'demo';
+      if (mode === 'live' && !approve(s)) return;
+      const run = await api('runs', {
+        source: s.id,
+        product: d.product,
+        objective: d.objective,
+        mode,
+        approved: mode === 'live',
+      });
+      if (token !== app.routeToken) return;
+      runId = run.id;
+      if (run.cached) toast('Exécution existante retrouvée.');
+    }
+    if (token !== app.routeToken) return;
+    closeModal();
+    if (cmd !== 'generate') toast('Enregistré');
+    await render(token, true);
+  }
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cr]');
+    if (!b) return;
+    b.disabled = true;
+    try {
+      await action(b.dataset.cr, b.dataset.key);
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      b.disabled = false;
+    }
+  });
+  document.addEventListener('change', async (e) => {
+    const t = e.target;
+    if (t.matches('[data-cr-form="generate"] [name="source"]')) {
+      const current = new FormData(t.form);
+      sourceId = t.value;
+      draw();
+      for (const name of ['product', 'objective', 'mode']) {
+        const field = document.querySelector('[data-cr-form="generate"] [name="' + name + '"]');
+        if (field && current.has(name)) field.value = current.get(name);
+      }
+    }
+    if (t.matches('[data-task]')) {
+      t.disabled = true;
+      try {
+        await action(t.checked ? 'task-done' : 'task-open', t.dataset.task);
+      } catch (err) {
+        t.checked = !t.checked;
+        toast(err.message, 'error');
+      } finally {
+        t.disabled = false;
+      }
+    }
+  });
+  document.addEventListener('submit', async (e) => {
+    const el = e.target.closest('[data-cr-form]');
+    if (!el) return;
+    e.preventDefault();
+    const submitter = el.querySelector('[type=submit]');
+    const alert = el.querySelector('[role=alert]');
+    alert.hidden = true;
+    submitter.disabled = true;
+    try {
+      await submit(el);
+    } catch (err) {
+      alert.textContent = err.message;
+      alert.hidden = false;
+    } finally {
+      submitter.disabled = false;
+    }
+  });
+  return { render, stop:()=>{ stop();desk.unmount(); } };
+};

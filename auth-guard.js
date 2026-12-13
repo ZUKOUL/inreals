@@ -1,4 +1,5 @@
 (() => {
+  if(window.shopwayPrivate)return;
   const SESSION_KEY = 'corya:auth-session:v1';
 
   if (window.location.protocol === 'file:') {

@@ -18,6 +18,11 @@ const files = [
   'store.js',
   'auth.js',
   'auth-guard.js',
+  'desk.css',
+  'desk.js',
+  'private.js',
+  'creator-ui.js',
+  'creator.css'
 ];
 
 fs.rmSync(dist, { recursive: true, force: true });

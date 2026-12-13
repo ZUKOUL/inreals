@@ -1,0 +1,243 @@
+.cr-section {
+  margin: 15px 8px 7px;
+  color: var(--ws-subtle);
+  font-size: 12px;
+}
+.cr-page {
+  color: var(--ws-strong);
+  overflow-wrap: anywhere;
+}
+.cr-page :is(h2, p),
+.cr-form p {
+  margin: 0;
+}
+.cr-page h2 {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.018em;
+}
+.cr-page p {
+  color: var(--ws-default);
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.cr-page b {
+  font-weight: 500;
+}
+.cr-page a {
+  color: inherit;
+  text-decoration-color: var(--ws-border-strong);
+  text-underline-offset: 3px;
+}
+.cr-page small,
+.cr-form small,
+.cr-page .ws-page-heading p {
+  color: var(--ws-default);
+  font-size: 12px;
+}
+.cr-page .ws-page-heading p {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.cr-page .ws-panel {
+  border-color: var(--ws-border-strong);
+}
+.cr-page .ws-panel > header {
+  min-height: 59px;
+  padding: 11px 20px;
+}
+.cr-actions,
+.cr-tabs,
+.cr-row,
+.cr-consent {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.cr-tabs {
+  margin: 0 0 20px;
+  border-bottom: 1px solid var(--ws-border);
+  gap: 22px;
+}
+.cr-tabs button,
+.cr-text {
+  padding: 7px 0;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: var(--ws-default);
+  font-weight: 500;
+}
+.cr-tabs button {
+  border-bottom: 2px solid transparent;
+  padding: 4px 2px 11px;
+}
+.cr-tabs button[aria-pressed='true'] {
+  border-color: var(--ws-strong);
+  color: var(--ws-strong);
+}
+.cr-text:hover,
+.cr-tabs button:hover,
+.cr-page a:hover {
+  color: var(--ws-blue);
+}
+.cr-actions .cr-text + .cr-text {
+  margin-left: 8px;
+}
+.cr-row {
+  justify-content: space-between;
+  gap: 14px;
+  padding: 15px 20px;
+}
+.cr-row > div:first-child {
+  flex: 1 1 180px;
+}
+.cr-row + .cr-row,
+.cr-variant {
+  border-top: 1px solid var(--ws-border);
+}
+.cr-grid,
+.cr-studio {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.cr-studio {
+  grid-template-columns: minmax(0, 1.65fr) minmax(250px, 1fr);
+}
+.cr-stack,
+.cr-form {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+.cr-stack,
+.cr-page .cr-message {
+  padding: 20px;
+}
+.cr-form .ws-field,
+.cr-form .ws-field > * {
+  min-width: 0;
+}
+.cr-form textarea {
+  min-height: 72px;
+}
+.cr-page [role='alert'],
+.cr-form [role='alert'] {
+  color: var(--ws-red);
+}
+.cr-consent {
+  flex-wrap: nowrap;
+  color: var(--ws-default);
+  cursor: pointer;
+}
+.cr-consent input {
+  accent-color: var(--ws-blue);
+  cursor: pointer;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin: 0;
+}
+ .cr-activity span {
+  font-weight: 500;
+}
+.cr-heat {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 1fr);
+  gap: 3px;
+  width: 100%;
+  max-width: 250px;
+  justify-self: end;
+}
+.cr-heat button {
+  min-width: 0;
+  aspect-ratio: 1;
+  background: var(--ws-selected);
+  border-radius: 3px;
+  padding: 0;
+  border: 1px solid var(--ws-border);
+  cursor: pointer;
+}
+.cr-heat button[data-level='1'] {
+  background: #addaff;
+}
+.cr-heat button[data-level='2'] {
+  background: #78bfff;
+}
+.cr-heat button[data-level='3'] {
+  background: #369fff;
+}
+.cr-heat button[data-level='4'] {
+  background: #0876dc;
+}
+.cr-heat button:is(:hover, :last-child) {
+  border-color: var(--ws-blue);
+}
+ .cr-tag {
+  background: var(--ws-blue-soft);
+  padding: 3px 9px;
+  border-radius: 6px;
+  justify-self: start;
+}
+.cr-tag[data-avatar='chanel'] {
+  background: color-mix(in srgb, #bc9bff 22%, var(--ws-surface));
+}
+.cr-page summary {
+  cursor: pointer;
+  padding: 6px 0;
+  font-weight: 500;
+}
+.cr-page summary::marker {
+  color: var(--ws-subtle);
+  font-size: 0.82em;
+}
+ .cr-log {
+  color: var(--ws-default);
+  margin: 14px 0;
+}
+.cr-variant summary {
+  padding: 15px 20px;
+}
+.cr-variant .cr-stack {
+  padding-top: 0;
+}
+.cr-page .cr-signal {
+  color: var(--ws-strong);
+  margin-top: 6px;
+}
+@media (max-width: 1130px) {
+  .cr-heat {
+    justify-self: start;
+    max-width: 210px;
+  }
+}
+@media (max-width: 760px) {
+  .cr-grid,
+  .cr-studio {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .cr-page .ws-panel > header {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 14px;
+  }
+  .cr-heat {
+    gap: 2px;
+    max-width: 185px;
+    justify-self: end;
+  }
+  .cr-row,
+  .cr-stack {
+    padding: 14px;
+  }
+  .cr-page .ws-button {
+    white-space: normal;
+  }
+}

@@ -1,0 +1,21 @@
+ALTER TABLE tasks ADD COLUMN priority INTEGER NOT NULL DEFAULT 5 CHECK(priority BETWEEN 1 AND 9);
+ALTER TABLE tasks ADD COLUMN progress INTEGER NOT NULL DEFAULT 0 CHECK(progress BETWEEN 0 AND 100);
+ALTER TABLE tasks ADD COLUMN run TEXT REFERENCES runs(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX tasks_run ON tasks(run);
+UPDATE tasks SET progress=100 WHERE status='done';
+UPDATE tasks SET priority=8 WHERE planKey LIKE '%/research';
+UPDATE tasks SET priority=6 WHERE planKey LIKE '%/write';
+CREATE TABLE steps (
+  id TEXT PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks ON DELETE CASCADE,
+  title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0
+) STRICT;
+CREATE INDEX steps_task ON steps(task);
+CREATE TABLE attachments (
+  id TEXT PRIMARY KEY, task TEXT NOT NULL REFERENCES tasks ON DELETE CASCADE,
+  name TEXT NOT NULL, bytes BLOB NOT NULL, created TEXT NOT NULL
+) STRICT;
+CREATE INDEX attachments_task ON attachments(task);
+CREATE TABLE portraits (
+  avatar TEXT PRIMARY KEY REFERENCES avatars ON DELETE CASCADE, image TEXT NOT NULL
+) STRICT;
+PRAGMA user_version=2;

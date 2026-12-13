@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="186" viewBox="0 0 360 186" fill="none">
+<defs>
+<filter id="shade" x="-60%" y="-50%" width="220%" height="220%"><feDropShadow dy="7" stdDeviation="7" flood-opacity=".14"/></filter>
+<g id="sheet"><rect width="98" height="122" rx="5" fill="#fff"/><path d="M12 36H85M12 44H70M12 60H85M12 68H80M12 76H86M12 85H76" stroke="#cbcbd0" stroke-width="2"/><path d="M12 20H39M13 105H32" stroke="#18181a" stroke-width="4"/></g>
+</defs>
+<rect width="360" height="186" rx="14" fill="#f5f5f5"/>
+<use href="#sheet" transform="translate(209 26) rotate(8)" filter="url(#shade)"/>
+<use href="#sheet" transform="translate(50 45) rotate(-8)" filter="url(#shade)"/>
+<g transform="translate(125 18) rotate(-3)" filter="url(#shade)">
+<rect width="114" height="139" rx="5" fill="#fff"/>
+<text font-family="Arial" font-weight="bold" font-size="12" fill="#141417" x="11" y="23">Storyboard</text>
+<path d="M11 33H90M11 38H78" stroke="#94949c" stroke-width="1.6"/>
+<rect x="11" y="49" width="92" height="51" rx="2" fill="#eaeaf0"/>
+<circle cx="57" cy="74" r="13" fill="#18181a"/><path d="M54 69l8 5-8 5Z" fill="white"/>
+<path d="M11 111H95M11 116H67M11 121H79" stroke="#bdbdc6" stroke-width="1.6"/>
+</g></svg>

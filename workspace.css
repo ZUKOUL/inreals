@@ -738,6 +738,29 @@ body:has(.ws-app) {
   border-bottom: 1px solid var(--ws-border);
 }
 
+.ws-payment-card > p {
+  margin: 0;
+  padding: 14px 16px 0;
+  color: var(--ws-default);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.ws-payment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 10px;
+  padding: 14px 16px 16px;
+  color: var(--ws-subtle);
+  font-size: 12px;
+}
+
+.ws-payment-meta b {
+  color: var(--ws-strong);
+  font-weight: 500;
+}
+
 .ws-panel h2,
 .ws-empty h2,
 .ws-error h2,
@@ -750,6 +773,14 @@ body:has(.ws-app) {
   margin-bottom: 3px;
   color: var(--ws-subtle);
   font-size: 12px;
+}
+
+.ws-panel-subtitle {
+  max-width: 620px;
+  margin: 5px 0 0;
+  color: var(--ws-subtle);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .ws-muted {
@@ -2122,6 +2153,34 @@ body:has(.ws-app) {
 
 .ws-form-actions > .ws-muted {
   margin-right: auto;
+}
+
+.ws-public-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px 16px;
+  padding: 9px 10px;
+  border: 1px solid var(--ws-border);
+  border-radius: 8px;
+  color: var(--ws-subtle);
+  font-size: 12px;
+}
+
+.ws-public-link code {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ws-strong);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-public-link .ws-button {
+  min-height: 28px;
+  margin-left: auto;
+  padding: 0 8px;
+  font-size: 12px;
 }
 
 .ws-check {

@@ -1,0 +1,10 @@
+DROP TABLE snapshots;
+DROP TABLE calls;
+DROP TABLE runs;
+DROP TABLE events;
+DROP TABLE tasks;
+DROP TABLE sources;
+DROP TABLE competitors;
+DROP TABLE memories;
+DROP TABLE avatars;
+PRAGMA user_version=0;

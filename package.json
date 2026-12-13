@@ -3,11 +3,22 @@
   "version": "1.0.0",
   "private": true,
   "engines": {
-    "node": "22.x"
+    "node": "^22.13.0 || ^24.0.0"
   },
   "scripts": {
     "build": "node build.js",
-    "start": "node --no-warnings=ExperimentalWarning server.mjs",
-    "dev": "node --no-warnings=ExperimentalWarning server.mjs"
+    "start": "node --env-file-if-exists=.env --no-warnings=ExperimentalWarning server.mjs",
+    "dev": "npm start",
+    "test": "node --test test/*.test.mjs",
+    "test:ui": "node test/browser.mjs",
+    "lint": "node test/check.mjs"
+  },
+  "dependencies": {
+    "@vercel/blob": "2.9.0",
+    "fflate": "0.8.2",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "playwright-core": "1.60.0"
   }
 }
