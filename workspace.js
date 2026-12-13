@@ -1406,12 +1406,14 @@
       const desk = localCreator && ['overview', 'today'].includes(app.page);
       if (desk) shell.dataset.desk = app.page;
       else delete shell.dataset.desk;
-
     }
     stopRewardsLiveTicker();
     if (app.chartCleanup) { app.chartCleanup(); app.chartCleanup = null; }
     if (creatorPages.some(([page]) => page === app.page)) creatorUI.render(token);
-    else { creatorUI?.sidebar(token); renderers[app.page]?.(); }
+    else {
+      renderers[app.page]?.();
+      if(creatorUI)creatorUI.sidebar();
+    }
     $('#ws-content')?.focus({ preventScroll: true });
   }
 

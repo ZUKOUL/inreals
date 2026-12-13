@@ -1109,13 +1109,13 @@ window.shopwayCreator = function ({
       submitter.disabled = false;
     }
   });
-  async function sidebar(token){
+  async function sidebar(){
     if(!data){
       try{
         const current=await api('state');
-        if(token!==app.routeToken)return;
+        if(pages[app.page]||data)return;
         data=current;
-      }catch(e){if(token===app.routeToken)toast(e.message,'error');return;}
+      }catch(e){if(!pages[app.page]&&!data)toast(e.message,'error');return;}
     }
     desk.sidebar();
   }
