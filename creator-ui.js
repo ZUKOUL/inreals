@@ -341,7 +341,7 @@ window.shopwayCreator = function ({
       </details>
       <button type="button" class="cr-text" data-audio hidden>Transcrire l’audio avec Supadata</button>
       ${live?select('Mode','mode','demo',[['demo','Exemples · 0 €'],['live',models.join(' → ')+' · '+euros(reserve)+' max. estimés']]):''}
-      <div class="st-footer"><button type="button" class="ws-button ws-button--primary" data-prepare>Préparer sur le Mac</button></div>
+      <div class="st-footer"><button type="button" class="ws-button ws-button--secondary" data-prepare hidden>Ajouter à la collection et adapter</button></div>
       <details class="st-more"><summary>Autres options</summary><div class="st-footer"><button type="button" data-keep class="ws-button ws-button--secondary">Enregistrer</button><button type="submit" class="ws-button ws-button--primary">${live?'Créer trois scripts':'Voir trois scripts de démo'} ${icon('arrow-up-right')}</button></div>
       <small>${live?'Vérifie le mode choisi avant de continuer.':'Le mode démo montre des exemples sans analyser la vidéo.'}</small></details>
       </div>`;
@@ -349,8 +349,10 @@ window.shopwayCreator = function ({
       <form class="cr-form st-form" data-cr-form="generate">
         <div class="st-url">${icon('link-external')}<input name="url" aria-label="Lien de la vidéo" type="url" placeholder="https://…" value="${esc(current?.url||'')}" autocomplete="off">
         <button type="button" data-paste>Coller</button></div>
+        <button type="button" class="ws-button ws-button--primary" data-listen>Transcrire la vidéo</button>
+        <div data-meter hidden><progress max="100" value="0" aria-label="Progression de la transcription"></progress><b>0 %</b></div>
         <div class="st-meta" role="status" aria-live="polite"></div><p role="alert" hidden></p>
-        <section class="st-read" hidden><strong>Transcription originale</strong><p></p></section>
+        <section class="st-read" hidden><strong>Transcription originale</strong> <button type="button" class="cr-text" data-copy-text>Copier</button><p></p></section>
         <div class="st-origin">
           <label class="st-drop">${icon('folder')}<span>Importer une vidéo</span><input type="file" name="file" accept="video/mp4,video/quicktime" aria-label="Importer une vidéo"></label>
           <button type="button" class="cr-text" data-text>Coller du texte</button>
@@ -367,7 +369,7 @@ window.shopwayCreator = function ({
       const r=response.result||response;
       const text=r.transcript;
       const area=d.form.elements.transcript;
-      if(text){
+      if(text&&!d.form.querySelector('[data-meter]:not([hidden])')){
         d.form.querySelector('.st-read').hidden=false;
         d.form.querySelector('.st-read p').textContent=text;
         if(!area.dataset.edited)area.value=text;
@@ -406,6 +408,73 @@ window.shopwayCreator = function ({
     const disable=(busy)=>{for(const b of form.querySelectorAll('[data-prepare],[data-keep],[type=submit],[data-audio]'))b.disabled=busy;form.dataset.loading=String(busy);};
     const prepare=at('[data-prepare]');
     let version=0,delay;
+    const listen=at('[data-listen]'),meter=at('[data-meter]'),bar=meter.querySelector('progress');
+    const read=at('.st-read');
+    const output=text=>{
+      read.querySelector('p').textContent=text;
+      read.hidden=false;
+      field('transcript').value=text;
+      prepare.hidden=false;
+    };
+    function clearResult(){
+      draft.id='';
+      read.hidden=meter.hidden=prepare.hidden=true;
+      listen.disabled=false;
+      listen.textContent='Transcrire la vidéo';
+      field('transcript').value='';
+      delete field('transcript').dataset.edited;
+      fail('');
+    }
+    at('[data-copy-text]').onclick=async()=>{
+      try{await navigator.clipboard.writeText(read.querySelector('p').textContent);toast('Transcription copiée');}
+      catch{fail('Sélectionne le texte pour le copier.');}
+    };
+    listen.onclick=async()=>{
+      const file=selectedFile(),url=field('url').value.trim();
+      if(!file&&!url){fail('Colle un lien ou importe une vidéo.');return;}
+      if(!form.reportValidity())return;
+      const seq=++version;
+      const current=()=>seq===version&&valid();
+      clearTimeout(delay);
+      clearResult();
+      disable(true);listen.disabled=true;
+      listen.textContent='Transcription en cours…';
+      const start=Date.now();
+      let stage=file?'Envoi au moteur local':'Connexion au moteur local';
+      const tick=()=>{note.textContent=stage+' · '+Math.floor((Date.now()-start)/1000)+' s';};
+      const paint=n=>{bar.value=n;meter.querySelector('b').textContent=n+' %';tick();};
+      meter.hidden=false;paint(0);
+      const timer=setInterval(()=>{if(current())tick();else clearInterval(timer);},1000);
+      try{
+        const id=crypto.randomUUID();
+        let r=await library.mac(file?'listenfile':'listen',who,id,file||{url});
+        while(current()){
+          if(r.error)throw Error(r.error);
+          if(r.done){
+            if(!r.text?.trim())throw Error('Aucun texte reçu.');
+            output(r.text);
+            stage='Transcription prête';paint(100);
+            listen.textContent='Transcrire à nouveau';
+            return;
+          }
+          if(Date.now()-start>160000)throw Error('Délai dépassé. Relance la transcription.');
+          stage=r.stage;
+          paint(Math.min(r.percent,99));
+          await new Promise(resolve=>setTimeout(resolve,550));
+          if(!current())return;
+          r=await library.mac('progress',who,id);
+        }
+      }catch(e){
+        if(current()){
+          meter.hidden=true;note.textContent='Transcription interrompue';
+          fail(e.message);listen.textContent='Réessayer la transcription';
+        }
+      }finally{
+        clearInterval(timer);
+        if(current()){disable(false);listen.disabled=false;}
+      }
+    };
+
     async function prepareSource(seq,automatic=false){
       const fd=new FormData(form);
       const file=selectedFile();
@@ -432,7 +501,7 @@ window.shopwayCreator = function ({
         const saved=await api('production/'+id);
         report(who,id,{result:{...saved.result,transcript:saved.transcript}});
       }
-      if(!automatic&&form.isConnected){library.reset('library',id);draw();}
+      if(!automatic&&form.isConnected){toast('Ajouté à la collection');}
     }
     prepare.onclick=async()=>{
       if(prepare.dataset.autoId){library.reset('library',prepare.dataset.autoId);draw();return;}
@@ -440,11 +509,11 @@ window.shopwayCreator = function ({
       disable(true);
       try{await prepareSource(version);}catch(e){fail(e.message);}finally{disable(false);}
     };
-    function changed(){delete prepare.dataset.autoId;prepare.textContent='Préparer sur le Mac';}
+    function changed(){delete prepare.dataset.autoId;prepare.textContent='Ajouter à la collection et adapter';}
     for(const name of ['title','competitor','transcript','product','objective'])field(name).addEventListener('input',changed);
 
     function inspect(){
-      changed();draft.id='';at('.st-read').hidden=true;
+      changed();clearResult();
       const seq=++version;
       clearTimeout(delay);
       disable(false);fail('');
@@ -459,8 +528,7 @@ window.shopwayCreator = function ({
       note.textContent='';
       if(!url)return;
       if(!/^https:\/\/[^/]+\/.+/i.test(url)){note.textContent='Colle le lien complet de la vidéo.';return;}
-      disable(true);
-      note.textContent='Recherche du compte et des sous-titres…';
+      note.textContent='Lien saisi · Clique sur Transcrire la vidéo.';
       delay=setTimeout(async()=>{
         if(!valid())return;
         try{
@@ -473,33 +541,18 @@ window.shopwayCreator = function ({
             field('competitor').append(option);
             info.competitor='detected';
           }
-          if(!info.transcript&&info.platform==='YouTube'&&window.shopwayPrivate){
-            note.textContent='Recherche des sous-titres depuis ton Mac…';
-            try{
-              const id=new URL(info.url).searchParams.get('v');
-              const r=await fetch('http://127.0.0.1:4173/api/public-captions?video='+encodeURIComponent(id),{headers:{'X-Shopway-Captions':'youtube'},credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10500)});
-              if(r.ok){const local=await r.json();info.transcript=local.transcript;info.truncated=local.truncated;}
-            }catch{}
-            if(seq!==version||!valid())return;
-          }
-          for(const name of ['title','competitor','transcript']){
+          for(const name of ['title','competitor']){
             if(!field(name).dataset.edited)field(name).value=info[name]||'';
           }
-          note.textContent=[info.platform,info.competitor?'Compte reconnu':info.profile?new URL(info.profile).pathname.slice(1):'',info.transcript?(info.stored?'Transcription enregistrée':info.truncated?'Sous-titres limités à 20 000 caractères':'Sous-titres récupérés'):'Aucun sous-titre accessible'].filter(Boolean).join(' · ');
-          if(info.transcript){at('.st-read').hidden=false;at('.st-read p').textContent=info.transcript;}
-          if(info.transcript)more.querySelector('summary').firstChild.textContent='Lire la transcription et ajuster l’objectif ';
-          else if(!info.audio)note.textContent+='. Tu peux conserver le lien seul ou compléter le texte.';
-          at('[data-audio]').hidden=!info.audio||!!info.transcript;
-          if(!source&&!selectedFile()&&seq===version){
-            note.textContent=note.textContent.split('. Tu peux')[0]+' · Préparation automatique';
-            await prepareSource(seq,true);
-          }
+          note.textContent=info.platform+' · Prêt à transcrire';
+          at('[data-audio]').hidden=!info.audio;
         }catch(e){if(seq===version){note.textContent='';fail(e.message);}}
         finally{if(seq===version)disable(false);}
       },420);
     }
     for(const name of ['title','competitor','transcript'])field(name).addEventListener('input',()=>{field(name).dataset.edited='true';});
     field('url').oninput=()=>{
+      field('file').value='';at('.st-drop span').textContent='Importer une vidéo';
       if(field('url').value!==source?.url){
         for(const n of ['title','transcript','competitor'])delete field(n).dataset.edited;
       }
@@ -515,10 +568,13 @@ window.shopwayCreator = function ({
       const file=selectedFile();
       at('.st-drop span').textContent=file?.name||'Importer une vidéo';
       if(!file)return;
+      ++version;clearTimeout(delay);clearResult();disable(false);
+      field('url').value='';field('title').value='';field('competitor').value='';
       step.hidden=false;
       if(!field('title').value)field('title').value=file.name.replace(/\.[^.]+$/,'').slice(0,160);
       note.textContent='Vidéo importée · '+(file.size/1048576).toFixed(1)+' Mo';
     };
+    field('transcript').addEventListener('input',()=>{prepare.hidden=!field('transcript').value.trim();});
     form.ondragover=e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();form.classList.add('st-drag');}};
     form.ondragleave=()=>form.classList.remove('st-drag');
     form.ondrop=e=>{
@@ -560,7 +616,7 @@ window.shopwayCreator = function ({
       if(data.collection.some(p=>p.source===source.id)){
         prepare.dataset.autoId=source.id;prepare.textContent='Ouvrir dans la collection';
       }
-      draft.id=source.id;
+      draft.id=source.id;prepare.hidden=false;
       if(!prepare.dataset.autoId&&(source.modality==='link'||source.modality==='youtube'))inspect();
       if(prepare.dataset.autoId)api('production/'+source.id).then(p=>{
         if(p.state!=='pending')report(who,source.id,{result:{...p.result,transcript:p.transcript}});
@@ -948,7 +1004,7 @@ window.shopwayCreator = function ({
     if (!el) return;
     e.preventDefault();
     if(el.dataset.loading==='true')return;
-    if(el.classList.contains('st-form')&&!e.submitter?.closest('details')){el.querySelector('[data-prepare]').click();return;}
+    if(el.classList.contains('st-form')&&!e.submitter?.closest('details')){el.querySelector('[data-listen]').click();return;}
     const submitter = el.querySelector('[type=submit]');
     const alert = el.querySelector('[role=alert]');
     alert.hidden = true;

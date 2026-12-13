@@ -352,3 +352,10 @@
 .st-read p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;margin-top:8px}
 .st-form .st-meta:not(:empty){border-left:3px solid #8761e4;padding:5px 12px;color:var(--ws-strong);font-size:14px}
 .st-form{grid-template-columns:minmax(0,1fr)}.st-form>*{min-width:0}.st-read p{color:var(--ws-strong)}
+.st-form [data-listen]{min-height:46px;justify-content:center;width:100%}
+.st-form [data-meter]:not([hidden]){display:flex;align-items:center;gap:12px}
+.st-form [data-meter] progress{width:100%;height:10px;accent-color:#7950d2}
+.st-form [data-meter] b{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:500}
+.st-form [hidden]{display:none!important}
+.st-form [data-copy-text]{float:right}
+.st-form .st-footer:has([data-prepare][hidden]){display:none}

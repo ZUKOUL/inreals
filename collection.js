@@ -1,10 +1,10 @@
 'use strict';
 window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw,toast,goTasks}){
-  let mode='new',focus='',busy=false,network='',progress='',term='',matches=null,sort='date',kind='',length='',theme='',selected=new Set();
+  let working='',mode='new',focus='',busy=false,network='',progress='',term='',matches=null,sort='date',kind='',length='',theme='',selected=new Set();
   const el=s=>document.querySelector(s);
   const items=()=>state().sources.filter(s=>s.avatar===avatar()).map(s=>({...s,...state().collection.find(p=>p.source===s.id)}));
   const pending=()=>state()?.collection.filter(p=>p.state==='pending')||[];
-  const stage=p=>p?.state==='pending'?'En préparation':p?.hasScripts?'3 scripts':p?'À compléter':'Référence';
+  const stage=p=>p?.state==='pending'?(network?'À reprendre':working===p.source&&progress?progress:'En attente'):p?.hasScripts?'3 scripts':p?'À compléter':'Référence';
   const btn=(k,label,cls='')=>`<button type="button" class="${cls}" data-lib="${k}">${label}</button>`;
   const option=(value,label,current)=>`<option value="${esc(value)}" ${value===current?'selected':''}>${esc(label)}</option>`;
   const dates=()=>[state().today.day,new Date(Date.parse(state().today.day)+86400000).toISOString().slice(0,10)];
@@ -41,8 +41,12 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
   }
   function status(){
     const n=pending().length;
+    for(const node of document.querySelectorAll('[data-work-status]')){
+      const p=state().collection.find(x=>x.source===node.dataset.workStatus);
+      node.textContent=network||stage(p);
+    }
     for(const node of document.querySelectorAll('[data-queue]')){
-      node.innerHTML=n?esc(network||progress||'Préparation sur le Mac')+' · '+n+' en attente '+(network?btn('resume','Réessayer'):''):'';
+      node.innerHTML=n?esc(network||progress||'File de la collection')+' · '+n+' en attente '+(network?btn('resume','Réessayer'):''):'';
       node.hidden=!n;
     }
   }
@@ -55,13 +59,14 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
         const order=state().today.schedule.filter(t=>t.status==='open'&&t.planKey?.startsWith('video/'));
         const queue=pending();
         const p=order.map(t=>queue.find(item=>item.source===t.evidence)).find(Boolean)||queue.at(-1);
+        working=p.source;
         const job=await api('production/'+p.source);
         if(job.state==='pending'){
-          let response;
+          let response;const started=Date.now();
           do{
             response=await mac('work',job.avatar,p.source,job);
             report(job.avatar,p.source,response);
-            if(!response.result){progress=response.stage;status();await pause(3000);}
+            if(!response.result){progress=response.stage+' · '+Math.floor((Date.now()-started)/1000)+' s';status();await pause(3000);}
           }while(!response.result);
           await api('production/'+p.source,{job:job.job,result:response.result});
         }
@@ -127,7 +132,7 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
       node.innerHTML=`<h3>${esc(s.title)}</h3><small>${esc(label({...s,...r}))} · ${esc(stage(p))}</small>
         ${s.url?'<a target="_blank" rel="noopener noreferrer" href="'+esc(s.url)+'">Source ↗</a>':''}
         ${r.video?'<video controls playsinline preload="metadata"></video>':''}
-        ${p?.state==='pending'?'<p>En préparation sur le Mac</p>':''}
+        ${p?.state==='pending'?'<p data-work-status="'+esc(id)+'">'+esc(network||stage(p))+'</p>':''}
         ${(r.warnings||[]).map(w=>'<p>'+esc(w)+'</p>').join('')}
         ${d.transcript?'<details><summary>Transcription originale</summary><p>'+esc(d.transcript)+'</p></details>':''}
         ${p&&p.state!=='pending'?'<details data-tags><summary>'+esc([r.format||'Classer cette vidéo',r.theme,r.recit].filter(Boolean).join(' · '))+'</summary><select aria-label="Format visuel">'+['Face caméra','Sans visage','Capture d’écran','Animation','Diaporama','À vérifier'].map(f=>option(f,f,r.format||'À vérifier')).join('')+'</select><input aria-label="Thème" maxlength="100" placeholder="Thème" value="'+esc(r.theme||'')+'">'+btn('tags','Enregistrer le classement')+'</details>':''}
