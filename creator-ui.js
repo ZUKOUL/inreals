@@ -387,7 +387,7 @@ window.shopwayCreator = function ({
       if(origin){
         const prev=prior.form.querySelector('.st-origin select');
         if(prev){origin.value=prev.value;prev.replaceWith(origin);}
-        else prior.form.querySelector('.st-origin').append(origin);
+        else prior.form.querySelector('.st-origin').append(origin.closest('.ws-field')||origin);
       }
       form.replaceWith(prior.form);
       return;
