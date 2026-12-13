@@ -95,7 +95,7 @@ export function social(raw, profile = false) {
   } else {
     const valid =
       host === 'instagram.com'
-        ? /^\/(reel|reels|p)\/[\w-]+$/
+        ? /^\/(?:reel|reels|p|share(?:\/reel)?)\/[\w-]+$/
         : host === 'tiktok.com'
           ? /^\/(?:@[\w.-]+\/video\/\d+|t\/[\w-]+)$/
           : /^\/[\w-]+$/;

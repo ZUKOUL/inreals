@@ -1,5 +1,5 @@
 'use strict';
-window.shopwayCollection=function({api,esc,icon,state,avatar,refresh,draw,toast,goTasks}){
+window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw,toast,goTasks}){
   let mode='new',focus='',busy=false,network='',progress='',term='',matches=null,sort='date',kind='',length='',theme='',selected=new Set();
   const el=s=>document.querySelector(s);
   const items=()=>state().sources.filter(s=>s.avatar===avatar()).map(s=>({...s,...state().collection.find(p=>p.source===s.id)}));
@@ -60,6 +60,7 @@ window.shopwayCollection=function({api,esc,icon,state,avatar,refresh,draw,toast,
           let response;
           do{
             response=await mac('work',job.avatar,p.source,job);
+            report(job.avatar,p.source,response);
             if(!response.result){progress=response.stage;status();await pause(3000);}
           }while(!response.result);
           await api('production/'+p.source,{job:job.job,result:response.result});
@@ -71,7 +72,7 @@ window.shopwayCollection=function({api,esc,icon,state,avatar,refresh,draw,toast,
         const ready=el('[data-auto-id]');
         if(ready?.dataset.autoId===p.source)ready.textContent=stage(state().collection.find(x=>x.source===p.source))+' · Ouvrir';
       }
-    }catch(e){network=e.message;status();}
+    }catch(e){network=e.message;report(null,null,{stage:network});status();}
     finally{busy=false;}
   }
   async function add(body){

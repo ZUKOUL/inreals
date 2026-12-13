@@ -331,7 +331,7 @@ window.shopwayCreator = function ({
     const {live,models,reserve}=data.config;
     const library=refs.length?select('Bibliothèque','source',current?.id||'',[['','Nouvelle vidéo'],...refs.map(s=>[s.id,s.title])],false):'';
     const options=`<div class="st-step" hidden>
-      <div class="st-meta" role="status"></div>
+
       <div class="st-grid">${field('Titre','title',current?.title||'',{required:false,placeholder:'Titre de la vidéo'})}
       ${competitorSelect('Compte suivi','Aucun compte associé',current?.competitor)}</div>
       ${select('Produit à présenter','product',profile().product,products.map(p=>[p,p]))}
@@ -349,18 +349,52 @@ window.shopwayCreator = function ({
       <form class="cr-form st-form" data-cr-form="generate">
         <div class="st-url">${icon('link-external')}<input name="url" aria-label="Lien de la vidéo" type="url" placeholder="https://…" value="${esc(current?.url||'')}" autocomplete="off">
         <button type="button" data-paste>Coller</button></div>
+        <div class="st-meta" role="status" aria-live="polite"></div><p role="alert" hidden></p>
+        <section class="st-read" hidden><strong>Transcription originale</strong><p></p></section>
         <div class="st-origin">
           <label class="st-drop">${icon('folder')}<span>Importer une vidéo</span><input type="file" name="file" accept="video/mp4,video/quicktime" aria-label="Importer une vidéo"></label>
           <button type="button" class="cr-text" data-text>Coller du texte</button>
           ${library}
         </div>
-        ${options}<p role="alert" hidden></p>
+        ${options}
       </form></section>`;
   }
 
+  const drafts=new Map();
+  function report(who,id,response){
+    for(const [key,d] of drafts){
+      if(!d.id || (who && (who!==key||id!==d.id)))continue;
+      const r=response.result||response;
+      const text=r.transcript;
+      const area=d.form.elements.transcript;
+      if(text){
+        d.form.querySelector('.st-read').hidden=false;
+        d.form.querySelector('.st-read p').textContent=text;
+        if(!area.dataset.edited)area.value=text;
+      }
+      const note=d.form.querySelector('.st-meta');
+      note.textContent=response.result?[r.scripts?'Transcription et trois scripts prêts':text?'Transcription prête':'Transcription indisponible',...(r.warnings||[])].join(' · '):
+        (text?'Transcription prête · ':'')+(response.stage||'Traitement en cours')+'…';
+    }
+  }
   function wireStudio(){
     const form=document.querySelector('.st-form');
     if(!form)return;
+    const who=selected;
+    const prior=drafts.get(who);
+    if(prior && (!sourceId||sourceId===prior.source)){
+      const origin=form.querySelector('.st-origin select');
+      if(origin){
+        const prev=prior.form.querySelector('.st-origin select');
+        if(prev){origin.value=prev.value;prev.replaceWith(origin);}
+        else prior.form.querySelector('.st-origin').append(origin);
+      }
+      form.replaceWith(prior.form);
+      return;
+    }
+    const draft={form,source:sourceId,id:''};
+    drafts.set(who,draft);
+    const valid=()=>drafts.get(who)===draft;
     const field=name=>form.elements.namedItem(name);
     const at=s=>form.querySelector(s);
     const source=sourceFor(sourceId);
@@ -373,7 +407,6 @@ window.shopwayCreator = function ({
     const prepare=at('[data-prepare]');
     let version=0,delay;
     async function prepareSource(seq,automatic=false){
-      const who=selected;
       const fd=new FormData(form);
       const file=selectedFile();
       const existing=sourceFor(fd.get('source'));
@@ -386,13 +419,20 @@ window.shopwayCreator = function ({
         id=info.id;
         await library.mac('upload',who,id,file);
       }else if(existing&&!existing.url&&!fd.get('transcript'))id=existing.id;
-      else id=(await saveSource(fd)).id;
-      if(seq!==version||!form.isConnected)return;
+      else id=(await saveSource(fd,who,form)).id;
+      if(seq!==version||!valid())return;
+      draft.id=id;
+      note.textContent='Vidéo enregistrée · Connexion au moteur du Mac…';
       await library.add({...args,ids:[id],retry:!automatic});
-      if(!form.isConnected||seq!==version)return;
+      if(!valid()||seq!==version)return;
       prepare.dataset.autoId=id;
       prepare.textContent='Ouvrir dans la collection';
-      if(!automatic){library.reset('library',id);draw();}
+      const row=data.collection.find(p=>p.source===id);
+      if(row?.state!=='pending'){
+        const saved=await api('production/'+id);
+        report(who,id,{result:{...saved.result,transcript:saved.transcript}});
+      }
+      if(!automatic&&form.isConnected){library.reset('library',id);draw();}
     }
     prepare.onclick=async()=>{
       if(prepare.dataset.autoId){library.reset('library',prepare.dataset.autoId);draw();return;}
@@ -404,7 +444,7 @@ window.shopwayCreator = function ({
     for(const name of ['title','competitor','transcript','product','objective'])field(name).addEventListener('input',changed);
 
     function inspect(){
-      changed();
+      changed();draft.id='';at('.st-read').hidden=true;
       const seq=++version;
       clearTimeout(delay);
       disable(false);fail('');
@@ -422,10 +462,10 @@ window.shopwayCreator = function ({
       disable(true);
       note.textContent='Recherche du compte et des sous-titres…';
       delay=setTimeout(async()=>{
-        if(!form.isConnected)return;
+        if(!valid())return;
         try{
-          const info=await api('inspect',{avatar:selected,url});
-          if(!form.isConnected||seq!==version)return;
+          const info=await api('inspect',{avatar:who,url});
+          if(!valid()||seq!==version)return;
           field('competitor').querySelector('[data-detected]')?.remove();
           if(info.profile&&!info.competitor){
             const option=new Option(new URL(info.profile).pathname.slice(1)+' · Suivre','detected');
@@ -440,12 +480,13 @@ window.shopwayCreator = function ({
               const r=await fetch('http://127.0.0.1:4173/api/public-captions?video='+encodeURIComponent(id),{headers:{'X-Shopway-Captions':'youtube'},credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10500)});
               if(r.ok){const local=await r.json();info.transcript=local.transcript;info.truncated=local.truncated;}
             }catch{}
-            if(seq!==version||!form.isConnected)return;
+            if(seq!==version||!valid())return;
           }
           for(const name of ['title','competitor','transcript']){
             if(!field(name).dataset.edited)field(name).value=info[name]||'';
           }
           note.textContent=[info.platform,info.competitor?'Compte reconnu':info.profile?new URL(info.profile).pathname.slice(1):'',info.transcript?(info.stored?'Transcription enregistrée':info.truncated?'Sous-titres limités à 20 000 caractères':'Sous-titres récupérés'):'Aucun sous-titre accessible'].filter(Boolean).join(' · ');
+          if(info.transcript){at('.st-read').hidden=false;at('.st-read p').textContent=info.transcript;}
           if(info.transcript)more.querySelector('summary').firstChild.textContent='Lire la transcription et ajuster l’objectif ';
           else if(!info.audio)note.textContent+='. Tu peux conserver le lien seul ou compléter le texte.';
           at('[data-audio]').hidden=!info.audio||!!info.transcript;
@@ -519,7 +560,11 @@ window.shopwayCreator = function ({
       if(data.collection.some(p=>p.source===source.id)){
         prepare.dataset.autoId=source.id;prepare.textContent='Ouvrir dans la collection';
       }
-      if(source.modality==='link'||source.modality==='youtube')inspect();
+      draft.id=source.id;
+      if(!prepare.dataset.autoId&&(source.modality==='link'||source.modality==='youtube'))inspect();
+      if(prepare.dataset.autoId)api('production/'+source.id).then(p=>{
+        if(p.state!=='pending')report(who,source.id,{result:{...p.result,transcript:p.transcript}});
+      }).catch(e=>fail(e.message));
       if(source.modality==='text')api('sources/'+source.id).then(s=>{
         if(form.isConnected&&!version&&!field('transcript').dataset.edited)field('transcript').value=s.transcript;
       }).catch(e=>fail(e.message));
@@ -559,7 +604,7 @@ window.shopwayCreator = function ({
       studioForm(current,refs)+'<div class="st-archive"><details><summary>Historique · '+runs.length+'</summary>'+history+'</details>'+ledger+'</div>');
   }
 
-  const library=window.shopwayCollection({api,esc,icon,state:()=>data,avatar:()=>selected,toast,
+  const library=window.shopwayCollection({api,report,esc,icon,state:()=>data,avatar:()=>selected,toast,
     draw:()=>{sourceId=runId='';result=null;draw();},
     refresh:async()=>{data=await api('state');if(app.page==='today'&&!document.querySelector('.cr-form,[data-draft]'))draw();},
     goTasks:(day,ids)=>{desk.showDay(day,selected,ids);navigate('today');}
@@ -777,12 +822,12 @@ window.shopwayCreator = function ({
     if (token === app.routeToken) await render(token, true);
   }
 
-  async function saveSource(formData) {
+  async function saveSource(formData,who=selected,root=document) {
     const file = formData.get('file');
-    const body = { avatar: selected };
+    const body = { avatar: who };
     for (const k of ['competitor', 'title', 'url', 'transcript']) body[k] = formData.get(k) || '';
     if(body.competitor==='detected'){
-      body.profileUrl=document.querySelector('.st-form [data-detected]')?.dataset.detected||'';
+      body.profileUrl=root.querySelector('[data-detected]')?.dataset.detected||'';
       body.competitor='';
     }
     if (!body.title.trim())
@@ -879,7 +924,7 @@ window.shopwayCreator = function ({
     const t = e.target;
     if (t.matches('[data-cr-form="generate"] [name="source"]')) {
       const current = new FormData(t.form);
-      sourceId = t.value;
+      drafts.delete(selected);sourceId = t.value;
       draw();
       for (const name of ['product', 'objective', 'mode']) {
         const field = document.querySelector('[data-cr-form="generate"] [name="' + name + '"]');
