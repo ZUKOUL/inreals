@@ -166,8 +166,7 @@ window.shopwayCreator = function ({
         required: false,
       }) +
       textarea('Transcription seule ou en complément', 'transcript', '', false) +
-      '<small>Priorité au fichier, puis au texte, puis à YouTube. Pour TikTok et Reels, ajoute une vidéo ou du texte pour lancer l’analyse.</small>' +
-      '<label class="cr-consent"><input type="checkbox" name="authorized" required> Je dispose des droits pour utiliser cette source.</label>'
+      '<small>Un lien suffit pour enregistrer la source.</small>'
     );
   }
   function references() {
@@ -272,7 +271,7 @@ window.shopwayCreator = function ({
         )
         .join('')}</details>`;
     const banner = stack(
-      `<b>${mode === 'demo' ? 'Démo locale · Aucun média analysé, aucun appel externe' : 'API réelle · ' + esc(s.modality === 'text' ? 'Texte uniquement' : 'Multimodal')} · ${stateLabel(result)}</b>
+      `<b>${mode === 'demo' ? 'Démo locale · Scripts d’exemple, sans analyse IA' : 'API réelle · ' + esc(s.modality === 'text' ? 'Texte uniquement' : 'Multimodal')} · ${stateLabel(result)}</b>
       <p>${link(s.url, s.title)} · ${esc(c.avatar.name)} · ${esc(c.product)} · ${esc(c.objective)}</p>
       ${error ? '<p role="alert">' + esc(error) + '</p>' : ''}` +
         actions(
@@ -326,8 +325,146 @@ window.shopwayCreator = function ({
       : '';
     return panel('Résultat', banner, button('Nouvelle analyse', 'reset')) + log + analysis + scripts;
   }
+
+  function studioForm(current,refs){
+    const products=[...new Set([profile().product,...data.avatars.map(a=>a.product)])];
+    const {live,models,reserve}=data.config;
+    const library=refs.length?select('Bibliothèque','source',current?.id||'',[['','Nouvelle vidéo'],...refs.map(s=>[s.id,s.title])],false):'';
+    const options=`<div class="st-step" hidden>
+      <div class="st-meta" role="status"></div>
+      <div class="st-grid">${field('Titre','title',current?.title||'',{required:false,placeholder:'Titre de la vidéo'})}
+      ${competitorSelect('Compte suivi','Aucun compte associé',current?.competitor)}</div>
+      ${select('Produit à présenter','product',profile().product,products.map(p=>[p,p]))}
+      <details class="st-more"><summary>Transcription et objectif ${icon('chevron-down')}</summary>
+        ${textarea('Transcription','transcript','',false)}
+        ${field('Objectif','objective','Expliquer une méthode concrète',{required:false})}
+      </details>
+      <button type="button" class="cr-text" data-audio hidden>Transcrire l’audio avec Supadata</button>
+      ${live?select('Mode','mode','demo',[['demo','Exemples · 0 €'],['live',models.join(' → ')+' · '+euros(reserve)+' max. estimés']]):''}
+      <div class="st-footer"><button type="button" data-keep class="ws-button ws-button--secondary">Enregistrer</button><button type="submit" class="ws-button ws-button--primary">${live?'Créer trois scripts':'Voir trois scripts de démo'} ${icon('arrow-up-right')}</button></div>
+      <small>${live?'Vérifie le mode choisi avant de continuer.':'Les scripts sont des exemples. La transcription récupérée reste consultable et modifiable.'}</small>
+      </div>`;
+    return `<section class="st-main"><header><h2>Quelle vidéo veux-tu adapter ?</h2><p>Colle un lien YouTube, TikTok ou Instagram.</p></header>
+      <form class="cr-form st-form" data-cr-form="generate">
+        <div class="st-url">${icon('link-external')}<input name="url" aria-label="Lien de la vidéo" type="url" placeholder="https://…" value="${esc(current?.url||'')}" autocomplete="off">
+        <button type="button" data-paste>Coller</button></div>
+        <div class="st-origin">
+          <label class="st-drop">${icon('folder')}<span>Importer une vidéo</span><input type="file" name="file" accept="video/mp4,video/quicktime" aria-label="Importer une vidéo"></label>
+          <button type="button" class="cr-text" data-text>Coller du texte</button>
+          ${library}
+        </div>
+        ${options}<p role="alert" hidden></p>
+      </form></section>`;
+  }
+
+  function wireStudio(){
+    const form=document.querySelector('.st-form');
+    if(!form)return;
+    const field=name=>form.elements.namedItem(name);
+    const at=s=>form.querySelector(s);
+    const source=sourceFor(sourceId);
+    const selectedFile=()=>field('file').files[0];
+    const note=at('.st-meta');
+    const more=at('details');
+    const step=at('.st-step');
+    const fail=msg=>{at('[role=alert]').textContent=msg;at('[role=alert]').hidden=!msg;};
+    const disable=(busy)=>{for(const b of form.querySelectorAll('[data-keep],[type=submit],[data-audio]'))b.disabled=busy;form.dataset.loading=String(busy);};
+    let version=0,delay;
+    function inspect(){
+      const seq=++version;
+      clearTimeout(delay);
+      disable(false);fail('');
+      at('[data-audio]').hidden=true;
+      const url=field('url').value.trim();
+      for(const name of ['title','competitor','transcript']){
+        if(!field(name).dataset.edited)field(name).value='';
+      }
+      step.hidden=!url&&!selectedFile()&&!field('transcript').value;
+      note.textContent='';
+      if(!url)return;
+      if(!/^https:\/\/[^/]+\/.+/i.test(url)){note.textContent='Colle le lien complet de la vidéo.';return;}
+      disable(true);
+      note.textContent='Recherche du compte et des sous-titres…';
+      delay=setTimeout(async()=>{
+        if(!form.isConnected)return;
+        try{
+          const info=await api('inspect',{avatar:selected,url});
+          if(!form.isConnected||seq!==version)return;
+          for(const name of ['title','competitor','transcript']){
+            if(!field(name).dataset.edited)field(name).value=info[name]||'';
+          }
+          note.textContent=[info.platform,info.competitor?'Compte reconnu':info.profile?new URL(info.profile).pathname.slice(1):'',info.transcript?(info.stored?'Transcription enregistrée':info.truncated?'Sous-titres limités à 20 000 caractères':'Sous-titres récupérés'):'Aucun sous-titre accessible'].filter(Boolean).join(' · ');
+          if(info.transcript)more.querySelector('summary').firstChild.textContent='Lire la transcription et ajuster l’objectif ';
+          else if(!info.audio)note.textContent+='. Tu peux conserver le lien seul ou compléter le texte.';
+          at('[data-audio]').hidden=!info.audio||!!info.transcript;
+        }catch(e){if(seq===version){note.textContent='';fail(e.message);}}
+        finally{if(seq===version)disable(false);}
+      },420);
+    }
+    for(const name of ['title','competitor','transcript'])field(name).addEventListener('input',()=>{field(name).dataset.edited='true';});
+    field('url').oninput=inspect;
+    at('[data-paste]').onclick=async()=>{
+      try{field('url').value=(await navigator.clipboard.readText()).trim();inspect();}
+      catch{field('url').focus();fail('Colle le lien dans le champ avec ⌘ V ou Ctrl V.');}
+    };
+    at('[data-text]').onclick=()=>{step.hidden=false;more.open=true;field('transcript').focus();};
+    field('file').onchange=()=>{
+      const file=selectedFile();
+      at('.st-drop span').textContent=file?.name||'Importer une vidéo';
+      if(!file)return;
+      step.hidden=false;
+      if(!field('title').value)field('title').value=file.name.replace(/\.[^.]+$/,'').slice(0,160);
+      note.textContent='Vidéo importée · '+(file.size/1048576).toFixed(1)+' Mo';
+    };
+    form.ondragover=e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();form.classList.add('st-drag');}};
+    form.ondragleave=()=>form.classList.remove('st-drag');
+    form.ondrop=e=>{
+      if(!e.dataTransfer.files.length)return;
+      e.preventDefault();form.classList.remove('st-drag');
+      field('file').files=e.dataTransfer.files;field('file').onchange();
+    };
+    at('[data-audio]').onclick=async()=>{
+      if(!confirm('Envoyer ce lien à Supadata pour transcrire la vidéo ? Cette opération consomme des crédits.'))return;
+      disable(true);
+      const seq=version;
+      try{
+        let job;
+        for(let i=0;i<35;i++){
+          const r=await api('transcribe',{approved:true,url:field('url').value,job});
+          if(seq!==version||!form.isConnected)return;
+          if(r.transcript){
+            if(!field('transcript').dataset.edited)field('transcript').value=r.transcript;
+            more.open=true;note.textContent=r.truncated?'Transcription limitée à 20 000 caractères':'Transcription audio reçue';
+            at('[data-audio]').hidden=true;return;
+          }
+          job=r.job;note.textContent='Transcription en cours…';
+          await new Promise(resolve=>setTimeout(resolve,2400));
+          if(seq!==version||!form.isConnected)return;
+        }
+        fail('La transcription prend trop de temps.');
+      }catch(e){fail(e.message);}finally{if(seq===version)disable(false);}
+    };
+    at('[data-keep]').onclick=async()=>{
+      if(!form.reportValidity())return;
+      disable(true);
+      try{
+        await saveSource(new FormData(form));
+        if(form.isConnected){toast('Vidéo enregistrée dans Références');choose(selected);await render(app.routeToken,true);}
+      }catch(e){fail(e.message);}finally{disable(false);}
+    };
+    if(source){
+      step.hidden=false;
+      if(source.modality==='link'||source.modality==='youtube')inspect();
+      if(source.modality==='text')api('sources/'+source.id).then(s=>{
+        if(form.isConnected&&!version&&!field('transcript').dataset.edited)field('transcript').value=s.transcript;
+      }).catch(e=>fail(e.message));
+      if(source.modality==='file')note.textContent='Vidéo de la bibliothèque · '+source.title;
+    }
+  }
+
+
   function studio() {
-    const { live, models, budget: b, reserve } = data.config;
+    const {budget:b}=data.config;
     const refs = mine(data.sources);
     const runs = data.runs.filter((r) => sourceFor(r.source)?.avatar === selected);
     const history = panel(
@@ -343,41 +480,6 @@ window.shopwayCreator = function ({
         .join('') || msg('Aucune exécution pour cet avatar.')
     );
     const current = refs.find((s) => s.id === sourceId);
-    const source = select(
-      'Source',
-      'source',
-      current?.id || '',
-      [['', 'Nouvelle référence'], ...refs.map((s) => [s.id, s.title + ' · ' + s.platform])],
-      false
-    );
-    const creation = form(
-      'generate',
-      source +
-        (current
-          ? current.modality === 'link'
-            ? msg('Joins une vidéo ou un texte pour utiliser ce lien.') + sourceFields(current)
-            : msg(
-                'Source · ' +
-                  { file: 'vidéo locale', text: 'transcription seule', youtube: 'YouTube public' }[
-                    current.modality
-                  ]
-              )
-          : sourceFields()) +
-        grid(
-          field('Produit', 'product', profile().product) +
-            field('Objectif', 'objective', 'Expliquer une méthode concrète')
-        ) +
-        (live
-          ? select('Mode', 'mode', 'demo', [
-              ['demo', 'Démo locale · 0 €'],
-              ['live', 'API réelle · ' + models.join(' → ')],
-            ]) +
-            '<small>Estimation réservée au plus ' +
-            euros(reserve) +
-            ' par lancement. Validation avant envoi.</small>'
-          : '<small>Démo locale · Aucun média analysé. Les trois variantes sont des exemples issus de modèles de texte. Aucune dépense.</small>'),
-      'Analyser et créer trois scripts'
-    );
     const ledger = data.calls.length
       ? `<details class="cr-log"><summary>Journal de tous les avatars · ${euros(b.month)} estimés ce mois-ci</summary>${data.calls
           .map((call) =>
@@ -388,25 +490,8 @@ window.shopwayCreator = function ({
           )
           .join('')}</details>`
       : '';
-    return (
-      pageTitle(
-        'Content Studio',
-        live
-          ? 'API configurée · Estimation du jour ' +
-              euros(b.today) +
-              ' / ' +
-              euros(b.daily) +
-              ' · Mois ' +
-              euros(b.month) +
-              ' / ' +
-              euros(b.monthly)
-          : 'Démo locale · API désactivées ou configuration incomplète.'
-      ) +
-      tabs() +
-      (result
-        ? output() + history
-        : `<div class="cr-studio">${panel('Brief de création', stack(creation))}<aside>${history}${ledger}</aside></div>`)
-    );
+    return '<div class="st-head"><h1>Content Studio</h1>'+tabs()+'</div>'+(result?output()+history:
+      studioForm(current,refs)+'<div class="st-archive"><details><summary>Historique · '+runs.length+'</summary>'+history+'</details>'+ledger+'</div>');
   }
 
   const desk=window.shopwayDesk({api,request,esc,icon,app,toast,navigate,choose,activity,labels,
@@ -419,6 +504,7 @@ window.shopwayCreator = function ({
     if (!pages[app.page]) return;
     setContent('<div class="cr-page">' + pages[app.page]() + '</div>');
     desk.mount();
+    if(app.page==='studio')wireStudio();
   }
   async function render(token = app.routeToken, quiet = false) {
     stop();
@@ -620,7 +706,7 @@ window.shopwayCreator = function ({
 
   async function saveSource(formData) {
     const file = formData.get('file');
-    const body = { avatar: selected, authorized: formData.has('authorized') };
+    const body = { avatar: selected };
     for (const k of ['competitor', 'title', 'url', 'transcript']) body[k] = formData.get(k) || '';
     if (!body.title.trim())
       body.title = (file?.name || body.url.split('?')[0] || body.transcript).trim().slice(0, 100);
@@ -669,7 +755,8 @@ window.shopwayCreator = function ({
       );
     if (cmd === 'generate') {
       let s = sourceFor(d.source);
-      if (!s || s.modality === 'link') {
+      if(el.dataset.loading==='true')return;
+      if (!s || s.modality === 'link'||d.url!==(s.url||'')||d.file?.name||d.transcript?.trim()) {
         const saved = await saveSource(fd);
         const snapshot = await api('state');
         if (token !== app.routeToken) return;
@@ -677,8 +764,8 @@ window.shopwayCreator = function ({
         sourceId = saved.id;
         s = sourceFor(sourceId);
         if (s.modality === 'link') {
-          toast('Lien enregistré. Ajoute le fichier ou le texte pour continuer.');
-          return draw();
+          toast('Lien enregistré. La transcription n’est pas disponible pour cette vidéo.');
+          return;
         }
       }
       const mode = d.mode || 'demo';
@@ -686,7 +773,7 @@ window.shopwayCreator = function ({
       const run = await api('runs', {
         source: s.id,
         product: d.product,
-        objective: d.objective,
+        objective: d.objective.trim()||'Expliquer une méthode concrète',
         mode,
         approved: mode === 'live',
       });
@@ -738,6 +825,7 @@ window.shopwayCreator = function ({
     const el = e.target.closest('[data-cr-form]');
     if (!el) return;
     e.preventDefault();
+    if(el.dataset.loading==='true')return;
     const submitter = el.querySelector('[type=submit]');
     const alert = el.querySelector('[role=alert]');
     alert.hidden = true;

@@ -1,3 +1,4 @@
+import {inspectLink,transcribe} from './links.mjs';
 import { mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -77,7 +78,7 @@ export function createAPI(directory, http, options = {}) {
     inspectMovie(bytes, file.type);
     form.delete('file');
     const data = Object.fromEntries(form);
-    data.authorized = data.authorized === 'true';
+    if ('authorized' in data) data.authorized = data.authorized === 'true';
     return atomic(db, () => {
       const key = addSource(db, data, { hash: hash(bytes), mime: file.type });
       const path = join(files, key);
@@ -123,6 +124,7 @@ export function createAPI(directory, http, options = {}) {
     );
     if (req.method === 'GET') {
       if (path === 'state') return state();
+      if(resource==='sources' && key)return db.prepare('SELECT transcript FROM sources WHERE id=?').get(key);
       if (resource==='tasks' && key) return db.prepare('SELECT * FROM events WHERE task=? ORDER BY id DESC').all(key);
       if (resource === 'runs' && key) {
         const run = worker.get(key);
@@ -171,6 +173,8 @@ export function createAPI(directory, http, options = {}) {
         if (resource === 'runs') return worker.edit(key, body);
       }
       if (req.method === 'POST') {
+        if (path === 'inspect') return inspectLink(db,body);
+        if (path === 'transcribe') return transcribe(body);
         if (path === 'avatars') return { id: saveProfile(db, null, body) };
         if (path === 'memories') return remember(db, body);
         if (path === 'competitors') return follow(db, body);

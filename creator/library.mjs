@@ -24,7 +24,7 @@ const source = z.strictObject({
   title: line(160),
   url: z.string().trim().max(1000).default(''),
   transcript: z.string().trim().max(20000).default(''),
-  authorized: z.literal(true),
+  authorized: z.literal(true).optional(),
 });
 export function avatar(db, key) {
   const row = db.prepare('SELECT * FROM avatars WHERE id=?').get(key);
@@ -176,7 +176,7 @@ export function addSource(db, data, file) {
   const existing = db.prepare('SELECT id FROM sources WHERE avatar=? AND digest=?').get(s.avatar, digest);
   if (existing) return existing.id;
   // Enrich a saved link without leaving an unusable duplicate in the library.
-  if (url && (file || s.transcript) && platform !== 'YouTube') {
+  if (url && (file || s.transcript)) {
     const link = db
       .prepare(
         'SELECT id FROM sources WHERE avatar=? AND competitor IS ? AND url=? AND mime IS NULL AND transcript IS NULL'

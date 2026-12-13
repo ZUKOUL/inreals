@@ -1,0 +1,121 @@
+import {fetchTranscript,toPlainText} from 'youtube-transcript-plus';
+import {social} from './library.mjs';
+import {check} from './db.mjs';
+
+const plain=value=>String(value||'').replace(/&amp;/g,'&').replace(/&#39;|&apos;/g,"'").replace(/&quot;/g,'"').replace(/\s+/g,' ').trim();
+const handle=url=>new URL(url).pathname.replace(/^\/@?/,'').replace(/\/$/,'').toLowerCase();
+const allowed=(u,domains)=>u.protocol==='https:' && !u.username && !u.password && !u.port && domains.some(d=>u.hostname===d||u.hostname.endsWith('.'+d));
+
+async function limited(url,options={},max=4000000){
+  const res=await fetch(url,{...options,redirect:'manual',signal:AbortSignal.timeout(6000)});
+  let n=0; const chunks=[];
+  for await (const chunk of res.body||[]){
+    n+=chunk.length;
+    if(n>max)throw Error('Réponse trop grande');
+    chunks.push(chunk);
+  }
+  return new Response(Buffer.concat(chunks),{status:res.status,headers:res.headers});
+}
+async function ytFetch({url,method,headers,body,userAgent}){
+  if(!allowed(new URL(url),['youtube.com']))throw Error('Hôte vidéo inattendu');
+  return limited(url,{method,headers:{...headers,'User-Agent':userAgent},body});
+}
+async function oembed(url,platform){
+  const host=platform==='YouTube'?'www.youtube.com':'www.tiktok.com';
+  const response=await limited('https://'+host+'/oembed?format=json&url='+encodeURIComponent(url),{},100000);
+  return response.ok?response.json():{};
+}
+function vtt(text){
+  return plain(text.replace(/<[^>]+>/g,'').split(/\r?\n/).filter(s=>!/^WEBVTT|^\d+$|-->|^Kind:|^Language:/.test(s)).join(' '));
+}
+async function publicPost(url,platform){
+  const tiktok=platform==='TikTok';
+  const host=tiktok?'tiktok.com':'instagram.com';
+  let uri=new URL(url);
+  if(uri.hostname===host)uri.hostname='www.'+host;
+  for(let n=0;n<3;n++){
+    if(!allowed(uri,[host]))return {};
+    const res=await limited(uri);
+    if(res.status>=300 && res.status<400 && res.headers.get('location')){
+      uri=new URL(res.headers.get('location'),uri);
+      continue;
+    }
+    if(!res.ok)return {};
+    const html=await res.text();
+    let author,title,track;
+    if(tiktok){
+      const source=html.match(/<script[^>]+id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/)?.[1];
+      const item=JSON.parse(source||'{}').__DEFAULT_SCOPE__?.['webapp.video-detail']?.itemInfo?.itemStruct;
+      author=item?.author?.uniqueId||uri.pathname.match(/^\/@([\w.-]+)\/video\//)?.[1];
+      title=item?.desc;
+      track=item?.video?.subtitleInfos?.[0]?.Url;
+    }else{
+      const meta=html.match(/property="og:title"\s+content="([^"]+)"/i)?.[1]||'';
+      author=meta.match(/(?:^|\()@([\w.]+)/)?.[1];
+      title=meta.split(/ on Instagram: | sur Instagram : /).at(-1);
+      const encoded=html.match(/"video_subtitles_uri"\s*:\s*("(?:[^"\\]|\\.)*")/)?.[1];
+      if(encoded)track=JSON.parse(encoded);
+    }
+    let transcript='';
+    if(track && allowed(new URL(track),tiktok?['tiktokcdn.com','tiktokv.com','tiktokcdn-us.com']:['cdninstagram.com','fbcdn.net'])){
+      const captions=await limited(track,{},500000);
+      if(captions.ok){
+        const raw=await captions.text();
+        if(/^WEBVTT/.test(raw.trim()))transcript=vtt(raw);
+      }
+    }
+    return {author,title,transcript};
+  }
+  return {};
+}
+export async function inspectLink(db,input,providers={}){
+  const {platform,url}=social(input.url);
+  const known=db.prepare('SELECT * FROM competitors WHERE avatar=? AND platform=?').all(input.avatar,platform);
+  const existing=db.prepare('SELECT title,competitor,transcript FROM sources WHERE avatar=? AND url=? ORDER BY consentAt DESC LIMIT 1').get(input.avatar,url);
+  let title=existing?.title||'',author='',profile='',channel='',transcript=existing?.transcript||'';
+  if(platform==='TikTok')author=new URL(url).pathname.match(/^\/@([\w.-]+)\/video\//)?.[1]||'';
+  if(!existing?.transcript){
+    const meta=platform==='Instagram'?Promise.resolve({}):(providers.oembed||oembed)(url,platform).catch(()=>({}));
+    if(platform==='YouTube'){
+      try{
+        const result=await (providers.youtube||fetchTranscript)(new URL(url).searchParams.get('v'),{videoDetails:true,videoFetch:ytFetch,playerFetch:ytFetch,transcriptFetch:ytFetch});
+        title ||= result.videoDetails?.title;
+        channel=result.videoDetails?.channelId;
+        transcript=toPlainText(result.segments);
+      }catch{}
+    }else{
+      const post=await (providers.post||publicPost)(url,platform).catch(()=>({}));
+      author ||= post.author; title ||= post.title; transcript=post.transcript||'';
+    }
+    const info=await meta;
+    title ||= info.title;
+    if(info.author_url){
+      try{const p=social(info.author_url,true);if(p.platform===platform)profile=p.url;}catch{}
+    }
+  }
+  if(!profile&&author&&/^[\w.-]+$/.test(author))profile=platform==='TikTok'?'https://tiktok.com/@'+author:'https://instagram.com/'+author;
+  const match=known.find(c=>(profile&&handle(c.url)===handle(profile)) || (channel&&new URL(c.url).pathname==='/channel/'+channel));
+  return {platform,url,title:plain(title).slice(0,160),competitor:existing?.competitor||match?.id||'',profile,
+    transcript:plain(transcript).slice(0,20000),truncated:transcript.length>20000,stored:!!existing?.transcript,
+    audio:!!process.env.SUPADATA_API_KEY && process.env.SUPADATA_ENABLED==='true'};
+}
+
+export async function transcribe(input,env=process.env,fetcher=limited){
+  check(env.SUPADATA_ENABLED==='true' && env.SUPADATA_API_KEY && input.approved===true,'Transcription audio désactivée.',403);
+  let path;
+  if(input.job){
+    check(/^[\w-]{1,120}$/.test(input.job),'Identifiant incorrect.');
+    path='/'+input.job;
+  }else{
+    const {url}=social(input.url);
+    path='?text=true&mode=auto&url='+encodeURIComponent(url);
+  }
+  const res=await fetcher('https://api.supadata.ai/v1/transcript'+path,{headers:{'x-api-key':env.SUPADATA_API_KEY}},1000000);
+  check(res.ok,'Transcription indisponible. Vérifie la vidéo et le quota Supadata.',502);
+  const data=await res.json();
+  check(data.status!=='failed','La plateforme n’a pas fourni l’audio.',422);
+  if(data.jobId||['queued','active'].includes(data.status))return {job:data.jobId||input.job};
+  const text=plain(Array.isArray(data.content)?data.content.map(t=>t.text).join(' '):data.content);
+  check(text,'Aucune parole détectée.');
+  return {transcript:text.slice(0,20000),truncated:text.length>20000};
+}
