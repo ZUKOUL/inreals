@@ -9,7 +9,7 @@ const files = [
   'login.html',
   'styles.css',
   'landing.css',
-  'landing-overrides.css',
+  'landing.js',
   'auth.css',
   'workspace.css',
   'workspace.js',
@@ -18,7 +18,6 @@ const files = [
   'store.js',
   'auth.js',
   'auth-guard.js',
-  'server.mjs'
 ];
 
 fs.rmSync(dist, { recursive: true, force: true });

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100" fill="none">
+  <defs>
+    <linearGradient id="frame" x2="0.22" y2="1">
+      <stop stop-color="#f8fbff"/><stop offset=".54" stop-color="#ecf1ff"/><stop offset=".8" stop-color="#dbdeff"/><stop offset="1" stop-color="#afbaf4"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".28" y2=".95">
+      <stop stop-color="white"/><stop offset=".66" stop-color="#f3f6ff"/><stop offset="1" stop-color="#dee9ff"/>
+    </linearGradient>
+    <linearGradient id="front" x2=".36" y2="1">
+      <stop stop-color="#b3d2ff"/><stop offset=".56" stop-color="#769bff"/><stop offset="1" stop-color="#5a72f0"/>
+    </linearGradient>
+    <linearGradient id="edge"><stop stop-color="#687fea"/><stop offset=".12" stop-color="#a1b7ff"/><stop offset=".4" stop-color="#5569d4"/><stop offset=".9" stop-color="#5167ce"/><stop offset="1" stop-color="#8098fa"/></linearGradient>
+  </defs>
+  <g transform="rotate(-10 50 50)">
+    <rect x="14" y="12" width="72" height="70" rx="20" fill="url(#frame)" stroke="#c3ccf5"/>
+    <rect x="15" y="12" width="70" height="65" rx="19" fill="url(#glass)" stroke="white" stroke-width="2"/>
+    <rect x="9" y="25" width="82" height="60" rx="18" fill="url(#edge)" stroke="#7585df"/>
+    <rect x="9" y="21" width="82" height="60" rx="18" fill="url(#front)" stroke="#e5eeff" stroke-width="2"/>
+    <rect x="11" y="23" width="78" height="56" rx="16" stroke="#fff" stroke-opacity=".38" stroke-width="1.5"/>
+    <path d="M13 57V38a14 14 0 0 1 14-14H73a14 14 0 0 1 14 14Q50 42 13 57" fill="white" opacity=".14"/>
+    <path d="M41 41Q41 35 46 38L66 50Q71 53 66 56L46 68Q41 71 41 65Z" fill="#4352c7" opacity=".5"/>
+    <path d="M41 39Q41 33 46 36L66 48Q71 51 66 54L46 66Q41 69 41 63Z" fill="url(#glass)"/>
+  </g>
+</svg>

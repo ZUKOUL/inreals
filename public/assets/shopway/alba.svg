@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="680" viewBox="0 0 560 680" fill="none">
+  <defs>
+    <linearGradient id="sky" x1=".18" x2=".45" y2=".8"><stop stop-color="#3653ad"/><stop offset=".37" stop-color="#939af4"/><stop offset=".62" stop-color="#e0c6ff"/><stop offset=".81" stop-color="#ffc7b6"/><stop offset="1" stop-color="#fbe4ca"/></linearGradient>
+    <radialGradient id="sunlight"><stop stop-color="#fff1d2"/><stop offset="1" stop-color="#ffceae" stop-opacity="0"/></radialGradient>
+    <linearGradient id="hills" x2=".15" y2="1"><stop stop-color="#806fb3"/><stop offset="1" stop-color="#ffcdcf"/></linearGradient>
+    <linearGradient id="valley" x2=".18" y2="1"><stop stop-color="#263d96"/><stop offset="1" stop-color="#b5acff"/></linearGradient>
+    <linearGradient id="ridge" x2=".6" y2="1"><stop stop-color="#121942"/><stop offset="1" stop-color="#6168be"/></linearGradient>
+    <linearGradient id="rock" x2="0" y2="1"><stop stop-color="#30357c"/><stop offset="1" stop-color="#10173c"/></linearGradient>
+  </defs>
+  <g id="Dawn">
+    <path fill="url(#sky)" d="M0 0h560v680H0z"/>
+    <circle cx="406" cy="369" r="220" fill="url(#sunlight)"/>
+    <circle cx="406" cy="369" r="44" fill="#fffbea"/>
+    <path fill="url(#hills)" d="M0 320L61 350L94 340L207 405L247 396L329 426L365 410L377 411L418 386L435 390L496 369L560 351V559H0Z"/>
+    <path fill="url(#valley)" d="M0 292L60 335L102 342L156 381L189 398L209 398L256 428L326 451L560 521V680H0Z"/>
+    <path fill="url(#ridge)" d="M0 544L97 532L162 520L217 494L290 480L325 462L363 460L440 431L458 435L560 381V680H0Z"/>
+    <path fill="url(#rock)" d="M0 403L113 447L157 482L223 507L248 510L268 524L342 542L404 578L560 604V680H0Z"/>
+  </g>
+  <g id="Alba" font-family="Arial, sans-serif" fill="white">
+    <text x="35" y="169" font-size="154" letter-spacing="-11">Alba</text>
+    <text x="44" y="218" font-size="25" letter-spacing="3.5">PRESETS  /  01</text>
+    <path stroke="white" stroke-width="2" d="M40 601H520"/>
+    <text x="40" y="642" font-size="21" letter-spacing="1">COLLECTION</text>
+    <text x="520" y="642" font-size="21" text-anchor="end">12</text>
+  </g>
+</svg>

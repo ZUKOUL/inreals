@@ -1,440 +1,228 @@
 <!doctype html>
 <html lang="fr">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="Shopway — lance une boutique de produits digitaux, vends et développe ton audience depuis un seul espace."
-    />
-    <title>Shopway — Launch, sell, grow</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23BC9BFF'/%3E%3Cpath d='M42.8 24.4c-2-2.2-5.1-3.6-9.2-3.6-7.7 0-13.1 5-13.1 11.8 0 6.9 5.4 11.7 13.2 11.7 4.1 0 7.4-1.4 9.5-3.8l-3.6-3.1c-1.4 1.4-3.2 2.2-5.5 2.2-4.4 0-7.2-2.8-7.2-7s2.8-7.1 7.2-7.1c2.3 0 4 .7 5.4 2.1l3.3-3.2Z' fill='%23282635'/%3E%3C/svg%3E"
-    />
-    <link rel="stylesheet" href="landing.css" />
-    <link rel="stylesheet" href="landing-overrides.css" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Repère les formats vidéo qui attirent ton public, prépare tes scripts avec les agents IA de Shopway et vends tes produits numériques dans ta boutique. Essaie la démo sans inscription.">
+    <title>Shopway — De la première vue à la première vente</title>
+    <meta property="og:title" content="Shopway — De la première vue à la première vente">
+    <meta property="og:description" content="De la recherche d’idées à la vente de tes produits numériques. Découvre le parcours sur un exemple interactif.">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="fr_FR">
+    <link rel="icon" href="/public/assets/shopway/mark.svg" type="image/svg+xml">
+    <link rel="preload" href="/public/assets/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/landing.css?v=20261213">
+    <script defer src="/landing.js?v=20261213"></script>
   </head>
-  <body>
-    <main class="site-shell">
-      <header class="site-header" aria-label="Navigation principale">
-        <a class="brand-mark" href="#top" aria-label="Shopway">
-          <span class="brand-symbol" aria-hidden="true">
-            <span></span>
-          </span>
-          <span>shopway</span>
-        </a>
-
-        <nav class="nav-pill" aria-label="Sections">
-          <a href="#features">Features</a>
-          <a href="#templates">Templates</a>
-          <a href="#pricing">Pricing</a>
+  <body id="top">
+    <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+      <symbol id="out" viewBox="0 0 24 24"><path d="M6 18 18 6H7m11 0v11"/></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+      <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M5 16a3 3 0 0 1-2-3V6a3 3 0 0 1 3-3h7a3 3 0 0 1 3 2"/></symbol>
+      <symbol id="film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="m10 9 5 3-5 3Z"/></symbol>
+      <symbol id="bolt" viewBox="0 0 24 24"><path d="M13.5 2 4 14h7l-.5 8L20 10h-7Z"/></symbol>
+    </svg>
+    <a class="skip" href="#main">Aller au contenu</a>
+    <div class="frame">
+      <header class="mast wrap">
+        <a class="brand" href="#top" aria-label="Shopway, accueil"><img src="/public/assets/shopway/mark.svg" alt="" width="22" height="30">shopway</a>
+        <nav id="nav" aria-label="Navigation principale">
+          <a href="#features">Fonctionnalités</a>
+          <a href="#demo">Démo</a>
           <a href="#faq">FAQ</a>
         </nav>
-
-        <a class="button-3d button-dark header-login" href="/login.html?next=%2Fworkspace%3Fpage%3Dhome">Login</a>
+        <a class="login" href="/login.html?next=%2Fworkspace%3Fpage%3Dhome">Se connecter <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <button class="menu" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu"><span></span><span></span></button>
       </header>
 
-      <section class="hero" id="top">
-        <div class="hero-panel">
-          <div class="trust-row" aria-label="Shopway sellers">
-            <span class="trust-line"></span>
-            <span class="trust-pill">
-              <span class="avatar-stack" aria-hidden="true">
-                <span></span>
-                <span></span>
-                <span></span>
-              </span>
-            Built for digital sellers
-            </span>
-            <span class="trust-line"></span>
-          </div>
-
-          <h1>
-            Launch, sell
-            <span class="floating-tile floating-tile-main" aria-hidden="true">
-              <span class="mini-chart">
-                <i></i><i></i><i></i><i></i>
-              </span>
-            </span>
-            and grow
-            <span>your digital store</span>
+      <main id="main">
+        <section class="intro wrap" aria-labelledby="headline">
+          <div class="sky" aria-hidden="true"></div>
+          <h1 id="headline"><span>De la première vue<img class="play" src="/public/assets/shopway/view.svg" alt="" width="100" height="100"></span>
+            <span><img class="bag" src="/public/assets/shopway/bag.svg" alt="" width="100" height="100">à la première vente.</span>
           </h1>
+          <p>Repère les vidéos qui attirent ton public, écris tes scripts avec l’IA et vends tes produits numériques dans ta boutique Shopway.</p>
+          <a class="button" href="#demo">Essayer la démo <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          <small>Sans inscription</small>
+        </section>
 
-          <p class="hero-copy">
-            Shopway transforme tes fichiers, cours, abonnements et services en une boutique prête
-            à vendre, avec paiement, livraison et accès client déjà connectés.
-          </p>
-
-          <a class="button-3d button-dark hero-cta" href="/login.html?next=%2Fworkspace%3Fpage%3Dhome">Start selling</a>
-        </div>
-
-        <div class="hero-bento usecase-grid" aria-label="Shopway core features">
-          <article class="usecase-card">
-            <img
-              class="usecase-image"
-              src="public/assets/landing/corya-bento-shop.png"
-              alt="Shopway storefront and product templates"
-            />
-            <p><strong>Launch</strong> a storefront for downloads, courses, memberships or services in minutes.</p>
-          </article>
-
-          <article class="usecase-card">
-            <img
-              class="usecase-image"
-              src="public/assets/landing/corya-bento-checkout.png"
-              alt="Shopway checkout, delivery and customer access"
-            />
-            <p><strong>Sell</strong> with checkout, subscriptions, instant delivery and customer access already connected.</p>
-          </article>
-
-          <article class="usecase-card">
-            <img
-              class="usecase-image"
-              src="public/assets/landing/corya-bento-report.png"
-              alt="Shopway analytics, customers and growth tools"
-            />
-            <p><strong>Grow</strong> with analytics, email, discounts and affiliates without rebuilding another stack.</p>
-          </article>
-        </div>
-      </section>
-
-      <section class="intro-statement" id="features">
-        <a class="intro-link" href="#features">Introducing Shopway</a>
-        <div class="intro-text">
-          <p>
-            Vendre un produit digital demande encore trop d’outils. Une page ailleurs, un checkout
-            séparé, des fichiers envoyés à la main et des clients dispersés dans plusieurs listes.
-          </p>
-          <p>
-            Shopway réunit la boutique, les produits, les paiements, la livraison, les clients et la
-            croissance dans un seul espace simple à lancer et à piloter.
-          </p>
-        </div>
-      </section>
-
-      <section class="advantage-strip" aria-label="Shopway advantages">
-        <article>
-          <span>01</span>
-          <h2>Launch in minutes.</h2>
-          <p>Choisis un template, ajoute ton produit et publie une boutique qui te ressemble.</p>
-        </article>
-        <article>
-          <span>02</span>
-          <h2>Deliver every purchase.</h2>
-          <p>Paiement, téléchargement, abonnement et accès client partent du même système.</p>
-        </article>
-        <article>
-          <span>03</span>
-          <h2>Grow every customer.</h2>
-          <p>Revenus, clients, emails, réductions et affiliation deviennent enfin lisibles.</p>
-        </article>
-      </section>
-
-      <section class="section-heading">
-        <span class="section-pill">Features</span>
-        <h2>Everything you need to run a digital store.</h2>
-        <p>
-          De la première fiche produit à la prochaine campagne, tout reste connecté.
-        </p>
-      </section>
-
-      <section class="feature-row showcase-row showcase-blue">
-        <div class="feature-visual showcase-visual" aria-hidden="true">
-          <div class="showcase-queue">
-            <div class="queue-top">
-              <span></span>
-              <strong>Active Queue</strong>
-              <small>BATCH: 392</small>
+        <section class="benefits wrap" id="features" aria-label="Les fonctionnalités de Shopway">
+          <a class="bento" href="#demo" data-show="ideas">
+            <div class="art"><img src="/public/assets/shopway/references.svg" alt="" width="400" height="236"></div>
+            <div class="caption">
+              <h2>Repère les bons formats</h2>
+              <p>Suis tes vidéos et celles de tes concurrents. Compare leurs vues après 24 heures ou 7 jours.</p>
             </div>
-            <div class="queue-task">
-              <i></i>
-              <div><strong>SHOP_0012</strong><span>Shopway Store</span></div>
-              <em>ready</em>
-            </div>
-            <div class="queue-task">
-              <i></i>
-              <div><strong>SHOP_0441</strong><span>Template Store</span></div>
-              <em>draft</em>
-            </div>
-            <div class="queue-task">
-              <i></i>
-              <div><strong>PAY_0091</strong><span>Checkout</span></div>
-              <em>live</em>
-            </div>
-            <div class="queue-task">
-              <i></i>
-              <div><strong>REV_3310</strong><span>Revenue report</span></div>
-              <em>1m ago</em>
-            </div>
-          </div>
-        </div>
-
-        <div class="feature-copy showcase-copy">
-          <h3>Storefront <span>that sells</span></h3>
-          <p>
-            Pars d’un template soigné, personnalise ta marque et publie des pages produit rapides,
-            claires et pensées pour convertir.
-          </p>
-          <a class="showcase-button button-blue" href="/login.html?next=%2Fworkspace%3Fpage%3Dhome">Create your store</a>
-        </div>
-      </section>
-
-      <section class="feature-row feature-row-reverse showcase-row showcase-violet">
-        <div class="feature-copy showcase-copy">
-          <h3>Products <span>made flexible</span></h3>
-          <p>
-            Vends des téléchargements, cours, abonnements ou rendez-vous avec prix unique,
-            récurrent, promotionnel ou libre.
-          </p>
-          <a class="showcase-button button-violet-flat" href="/login.html?next=%2Fworkspace%3Fpage%3Dstorefront">Open storefront</a>
-        </div>
-
-        <div class="feature-visual showcase-visual" aria-hidden="true">
-          <div class="kanban-board">
-            <div class="board-head">
-              <span class="bolt">✦</span>
-              <div>
-                <strong>PRODUCT_OPERATIONS</strong>
-                <small>Milestone_v4.2</small>
-              </div>
-              <span class="people">+4</span>
-            </div>
-            <div class="board-meta">
-              <span>Current Tasks <b>4</b></span>
-              <span>Review Stage <b>6</b></span>
-            </div>
-            <div class="board-grid">
-              <span>Landing polish<i></i></span>
-              <span>Customer access<i></i></span>
-              <span>Checkout flow<i></i></span>
-              <span class="active">Template launch<i></i></span>
-              <span>Sales report<i></i></span>
-              <span>Cloud sync<i></i></span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="feature-row showcase-row showcase-orange">
-        <div class="feature-visual showcase-visual" aria-hidden="true">
-          <div class="collab-card">
-            <span class="collab-pill">24/7 connection</span>
-            <span class="profile-card profile-left"></span>
-            <span class="profile-card profile-right"></span>
-            <span class="lock-card">
-              <i></i>
-            </span>
-            <span class="secure-line secure-line-left"></span>
-            <span class="secure-line secure-line-right"></span>
-            <small>AES-256-GCM encrypted</small>
-          </div>
-        </div>
-
-        <div class="feature-copy showcase-copy">
-          <h3>Growth <span>on autopilot</span></h3>
-          <p>
-            Segmente les clients, programme des emails, crée des réductions et active des affiliés
-            depuis les données réelles de ta boutique.
-          </p>
-          <a class="showcase-button button-orange" href="/login.html?next=%2Fworkspace%3Fpage%3Ddashboard">See your growth</a>
-        </div>
-      </section>
-
-      <section class="section-heading section-heading-spaced" id="templates">
-        <span class="section-pill">How it works</span>
-        <h2>From product idea to repeat customer</h2>
-        <p>
-          Trois étapes simples : créer l’offre, encaisser automatiquement, développer les ventes.
-        </p>
-      </section>
-
-      <section class="process-frame" aria-label="Shopway process">
-        <article class="process-card process-violet">
-          <div class="process-visual">
-            <div class="node-icon"></div>
-            <span class="node-line node-left"></span>
-            <span class="node-line node-right"></span>
-            <div class="node-grid">
-              <i></i><i></i><i></i>
-            </div>
-          </div>
-          <h3>Create</h3>
-          <p>Ajoute ton fichier, ton cours, ton abonnement ou ton service et fixe ton prix.</p>
-        </article>
-
-        <article class="process-card process-peach">
-          <div class="process-visual">
-            <div class="arc-meter">
-              <span></span><span></span><span></span>
-            </div>
-            <div class="floating-stat">
-              <strong>88%</strong>
-              <small>ready</small>
-            </div>
-          </div>
-          <h3>Publish</h3>
-          <p>Personnalise la boutique et laisse Shopway gérer checkout, accès et livraison.</p>
-        </article>
-
-        <article class="process-card process-blue">
-          <div class="process-visual">
-            <div class="deploy-list">
-              <span></span>
-              <span></span>
-              <span></span>
-              <strong>€12.4k</strong>
-            </div>
-          </div>
-          <h3>Grow</h3>
-          <p>Comprends les ventes puis relance les clients avec emails, offres et affiliation.</p>
-        </article>
-      </section>
-
-      <section class="section-heading section-heading-spaced">
-        <span class="section-pill">Testimonials</span>
-        <h2>Built for founders who want control</h2>
-        <p>
-          Les cartes ci-dessous sont des espaces de témoignages et cas clients à remplir ensuite.
-        </p>
-      </section>
-
-      <section class="testimonial-frame" aria-label="Customer story placeholder">
-        <article class="main-testimonial">
-          <span class="quote-mark">“</span>
-          <div class="testimonial-placeholder">
-            <span></span>
-            <span></span>
-            <span></span>
-          </div>
-          <div class="testimonial-progress"><span></span></div>
-        </article>
-
-        <aside class="portrait-placeholder" aria-label="Portrait placeholder">
-          <span></span>
-        </aside>
-      </section>
-
-      <section class="review-grid" aria-label="Review placeholders">
-        <article class="review-card">
-          <div class="stars">★★★★★</div>
-          <p>Placeholder pour un retour utilisateur court.</p>
-          <div class="review-person"><span></span><div><strong>Creator</strong><small>Founder</small></div></div>
-        </article>
-        <article class="review-card review-card-soft">
-          <div class="stars">★★★★★</div>
-          <p>Placeholder pour un cas client orienté ventes.</p>
-          <div class="review-person"><span></span><div><strong>Operator</strong><small>Digital product</small></div></div>
-        </article>
-        <article class="review-card review-card-tall">
-          <div class="stars">★★★★★</div>
-          <p>
-            Placeholder plus long pour expliquer comment Shopway remplace plusieurs outils :
-            boutique, paiements, livraison, analytics et relance client.
-          </p>
-          <div class="review-person"><span></span><div><strong>Studio</strong><small>Software team</small></div></div>
-        </article>
-        <article class="review-card">
-          <div class="stars">★★★★★</div>
-          <p>Placeholder pour un témoignage sur le dashboard.</p>
-          <div class="review-person"><span></span><div><strong>Seller</strong><small>Templates</small></div></div>
-        </article>
-      </section>
-
-      <section class="faq-section" id="faq">
-        <div class="section-heading">
-          <span class="section-pill">FAQ</span>
-          <h2>Frequently asked questions</h2>
-          <p>Les réponses rapides avant de rentrer dans le produit.</p>
-        </div>
-
-        <div class="faq-list">
-          <details class="faq-item" open>
-            <summary>What can I sell with Shopway?</summary>
-            <p>
-              Des fichiers, ebooks, templates, cours, abonnements, accès communautaires et
-              réservations, depuis la même boutique.
-            </p>
-          </details>
-          <details class="faq-item">
-            <summary>Can I customize my storefront?</summary>
-            <p>
-              Oui. Les templates sont des points de départ soignés que tu adaptes à ta marque,
-              ton domaine et chacun de tes produits.
-            </p>
-          </details>
-          <details class="faq-item">
-            <summary>Can I track revenue and customers?</summary>
-            <p>
-              Oui. Le dashboard Shopway centralise ventes, revenus, commandes, clients et
-              performances marketing.
-            </p>
-          </details>
-          <details class="faq-item">
-            <summary>Is there a free version?</summary>
-            <p>
-              L’objectif est de permettre de démarrer gratuitement, puis de débloquer plus de
-              puissance quand le produit grandit.
-            </p>
-          </details>
-        </div>
-      </section>
-
-      <section class="final-cta" id="pricing">
-        <span class="floating-tile cta-tile-left" aria-hidden="true">
-          <span class="mini-chart">
-            <i></i><i></i><i></i><i></i>
-          </span>
-        </span>
-        <span class="floating-tile cta-tile-right" aria-hidden="true">
-          <span class="mini-route"></span>
-        </span>
-
-        <h2>Open your digital store today.</h2>
-        <p>
-          Ajoute ton premier produit, publie ta boutique et commence à vendre sans empiler les outils.
-        </p>
-        <a class="button-3d button-dark" href="/login.html?next=%2Fworkspace%3Fpage%3Dhome">Start selling</a>
-      </section>
-
-      <footer class="site-footer">
-        <div class="footer-brand">
-          <a class="brand-mark" href="#top" aria-label="Shopway">
-            <span class="brand-symbol" aria-hidden="true"><span></span></span>
-            <span>shopway</span>
           </a>
-          <p>Launch, sell and grow digital products from one clean workspace.</p>
-        </div>
+          <a class="bento" href="#demo" data-show="studio">
+            <div class="art"><img src="/public/assets/shopway/script.svg" alt="" width="400" height="236"></div>
+            <div class="caption">
+              <h2>Prépare ton script</h2>
+              <p>Les agents IA analysent les plans et l’accroche, puis écrivent trois scripts pour ton offre, dans ton style.</p>
+            </div>
+          </a>
+          <a class="bento" href="#demo" data-show="shop">
+            <div class="art"><img src="/public/assets/shopway/store.svg" alt="" width="400" height="236"></div>
+            <div class="caption">
+              <h2>Vends depuis ta vidéo</h2>
+              <p>Un lien mène à ta boutique. Ton client choisit son produit, paie et récupère son fichier.</p>
+            </div>
+          </a>
+        </section>
 
-        <div class="footer-links">
-          <div>
-            <h3>Sell</h3>
-            <a href="/login.html?next=%2Fworkspace%3Fpage%3Dhome">Products</a>
-            <a href="/login.html?next=%2Fworkspace%3Fpage%3Dtemplates">Templates</a>
-            <a href="/login.html?next=%2Fworkspace%3Fpage%3Dstorefront">Storefront</a>
-          </div>
-          <div>
-            <h3>Manage</h3>
-            <a href="/login.html?next=%2Fworkspace%3Fpage%3Ddashboard">Dashboard</a>
-            <a href="/login.html?next=%2Fworkspace%3Fpage%3Dtransactions">Transactions</a>
-            <a href="/login.html?next=%2Fworkspace%3Fpage%3Dcustomers">Customers</a>
-          </div>
-          <div>
-            <h3>Company</h3>
-            <a href="#features">Features</a>
-            <a href="#templates">How it works</a>
-            <a href="#faq">FAQ</a>
-          </div>
-          <div>
-            <h3>Legal</h3>
-            <a href="#">Terms</a>
-            <a href="#">Privacy</a>
-            <a href="#">Security</a>
-          </div>
-        </div>
+        <section class="tour section" id="demo" aria-labelledby="tour-title">
+          <div class="wrap">
+            <header class="section-title">
+              <span class="kicker"><svg aria-hidden="true"><use href="#film"/></svg> Démo interactive</span>
+              <h2 id="tour-title">Quelle vidéo fait vendre ?</h2>
+              <p>Tu vends des filtres photo. Compare les résultats de six vidéos et choisis le sujet de la prochaine.</p>
+            </header>
+            <div class="walkthrough">
+              <div class="steps" role="group" aria-label="Étapes de la démo">
+                <button type="button" data-show="ideas" aria-pressed="true" aria-controls="ideas">
+                  <span class="step-number">01</span><span><strong><span>Choisis ton sujet</span><span class="short-step">Sujet</span></strong>
+                    <span class="why">Passe des vues aux ventes. La vidéo la plus regardée est-elle celle qui rapporte le plus ?</span></span>
+                </button>
+                <button type="button" data-show="studio" aria-pressed="false" aria-controls="studio">
+                  <span class="step-number">02</span><span><strong><span>Choisis ton script</span><span class="short-step">Script</span></strong>
+                    <span class="why">Essaie trois façons de présenter tes filtres à partir du sujet choisi. Copie ta préférée pour le tournage.</span></span>
+                </button>
+                <button type="button" data-show="shop" aria-pressed="false" aria-controls="shop">
+                  <span class="step-number">03</span><span><strong><span>Teste l’achat</span><span class="short-step">Boutique</span></strong>
+                    <span class="why">Découvre la fiche produit que ton public verra en suivant ton lien. Simule une commande.</span></span>
+                </button>
+              </div>
 
-        <strong class="footer-word" aria-hidden="true">shopway</strong>
+              <div class="stage">
+                <div class="demo-panel" id="ideas">
+                  <div class="panel-top">
+                    <h3 class="sr-only">Résultats par vidéo</h3>
+                    <div class="switch" role="group" aria-label="Indicateur">
+                      <button type="button" data-metric="views" aria-pressed="true">Vues</button>
+                      <button type="button" data-metric="sales" aria-pressed="false">Ventes</button>
+                    </div>
+                    <div class="switch" role="group" aria-label="Temps depuis la publication">
+                      <button type="button" data-window="day" aria-pressed="true">24 h</button>
+                      <button type="button" data-window="week" aria-pressed="false">7 j</button>
+                    </div>
+                  </div>
+                  <div class="reading" aria-live="polite">
+                    <b id="views">12 000 vues</b><span id="lift">4× la médiane</span>
+                  </div>
+                  <div class="chart" role="group" aria-label="Choisir une vidéo">
+                    <button type="button" aria-pressed="false" style="--height:25%">Portrait</button>
+                    <button type="button" aria-pressed="false" style="--height:40%">Lumière</button>
+                    <button type="button" aria-pressed="false" style="--height:18%">Cadrage</button>
+                    <button type="button" aria-pressed="true" style="--height:100%">Retouche</button>
+                    <button type="button" aria-pressed="false" style="--height:31%">Couleur</button>
+                    <button type="button" aria-pressed="false" style="--height:22%">Reflets</button>
+                  </div>
+                  <div class="panel-actions">
+                    <span id="topic">Avant / après en un geste</span>
+                    <button class="mini" type="button" data-show="studio">Voir les scripts <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+                  </div>
+                </div>
+
+                <div class="demo-panel" id="studio" hidden>
+                  <div class="panel-top">
+                    <h3>Content Studio</h3>
+                    <div class="switch" role="group" aria-label="Choisir une variante">
+                      <button type="button" data-script="0" aria-pressed="true">1</button>
+                      <button type="button" data-script="1" aria-pressed="false">2</button>
+                      <button type="button" data-script="2" aria-pressed="false">3</button>
+                    </div>
+                  </div>
+                  <div class="script" aria-live="polite">
+                    <div><small>Accroche</small><p id="hook"></p></div>
+                    <div><small>Démonstration</small><p id="body"></p></div>
+                    <div><small>Appel à l’action</small><p id="cta"></p></div>
+                  </div>
+                  <div class="panel-actions">
+                    <button type="button" class="copy" aria-live="polite"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copier</span></button>
+                    <button type="button" class="mini" data-show="shop">Voir la boutique <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+                  </div>
+                </div>
+
+                <div class="demo-panel" id="shop" hidden>
+                  <div class="panel-top"><h3>Boutique</h3><span class="simulation">Aucun débit réel</span></div>
+                  <div class="product">
+                    <img src="/public/assets/shopway/alba.svg" width="134" height="163" alt="Couverture Alba, lever de soleil en montagne">
+                    <div><small>Photo · Fichier numérique</small><h4>Presets Alba</h4>
+                      <p>12 filtres pour retrouver la douceur du lever du soleil sur tes clichés.</p>
+                      <b>29 €</b></div>
+                  </div>
+                  <div class="panel-actions">
+                    <span>Livraison numérique</span>
+                    <button type="button" class="mini" data-show="receipt">Simuler l’achat <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+                  </div>
+                </div>
+                <div class="demo-panel receipt" id="receipt" hidden>
+                  <div class="receipt-mark"><svg aria-hidden="true"><use href="#check"/></svg></div>
+                  <h3>Achat simulé</h3>
+                  <p>Ton client aurait maintenant accès à son fichier. Tu retrouverais sa commande dans Shopway.</p>
+                  <div class="file"><b>Presets Alba.zip</b><span>29 €</span></div>
+                  <a class="mini" href="/login.html?next=%2Fworkspace%3Fpage%3Dhome">Ouvrir mon espace <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+                  <button type="button" class="copy" data-show="ideas">Recommencer la démo</button>
+                </div>
+                <small class="stage-note">Exemple fictif · Aucun paiement réel</small>
+              </div>
+            </div>
+            <noscript>Active JavaScript pour parcourir les trois étapes de la démo.</noscript>
+          </div>
+        </section>
+
+        <section class="daily section" aria-labelledby="daily-title">
+          <div class="wrap daily-layout">
+            <div>
+              <span class="kicker"><svg aria-hidden="true"><use href="#bolt"/></svg> Plan du jour</span>
+              <h2 id="daily-title">Et demain, tu publies quoi ?</h2>
+              <p>Une de tes vidéos fait quatre fois plus de vues que d’habitude ? Shopway te propose de garder le format et de tester une nouvelle accroche.</p>
+              <p>Ton plan du jour te dit quoi préparer et combien de temps y consacrer. Après publication, note tes vues et tes ventes pour comparer les deux versions.</p>
+              <a class="text-link" href="/login.html?next=%2Fworkspace%3Fpage%3Dhome">Ouvrir mon espace <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            </div>
+            <div class="planner">
+              <div class="plan-sheet">
+                <div class="panel-top"><h3>Aujourd’hui</h3><span id="count" aria-live="polite">1 sur 3</span></div>
+                <progress value="1" max="3" aria-label="Progression du plan d’exemple"></progress>
+                <label><input type="checkbox" checked><span>Comparer les vidéos à 24 h</span><small>5 min</small></label>
+                <label><input type="checkbox"><span>Essayer une autre accroche</span><small>10 min</small></label>
+                <label><input type="checkbox"><span>Filmer la démonstration</span><small>20 min</small></label>
+              </div>
+              <small>Exemple interactif · <span id="remaining">30 min restantes</span></small>
+            </div>
+          </div>
+        </section>
+
+        <section class="faq section" id="faq" aria-labelledby="faq-title">
+          <div class="wrap faq-layout">
+            <h2 id="faq-title">Questions fréquentes</h2>
+            <div>
+              <details><summary>À qui s’adresse Shopway ?</summary>
+                <p>Aux créateurs qui vendent des produits numériques comme des guides, des modèles, des formations ou des presets. Tu peux apparaître dans tes vidéos ou utiliser un avatar. Chaque profil garde son ton, son public et ses propres notes.</p></details>
+              <details><summary>Comment Shopway repère les vidéos qui fonctionnent ?</summary>
+                <p>Tu renseignes les vues de tes vidéos ou de tes références. Shopway compare les vues de chaque vidéo à la médiane d’au moins trois autres vidéos du même compte, sur la même plateforme et à durée égale. Pour tes propres contenus, tu peux aussi indiquer les ventes. Pour le moment, ces chiffres sont saisis à la main.</p></details>
+              <details><summary>Que font les agents IA ?</summary>
+                <p>Dans le Studio, un agent analyse une vidéo autorisée ou sa transcription. Un second rédige trois scripts à partir du format, de ton offre et des notes propres à ton avatar. Tu choisis ce que tu veux modifier, filmer et publier.</p></details>
+              <details><summary>Puis-je utiliser un lien TikTok, Instagram ou YouTube ?</summary>
+                <p>Tu peux enregistrer des liens des trois plateformes. Pour l’analyse vidéo, utilise un lien YouTube public compatible ou un fichier MP4 ou MOV autorisé de 3 minutes et 12 Mo maximum. Pour un Reel ou un TikTok, ajoute le fichier ou une transcription. Le texte seul ne permet pas d’analyser les images.</p></details>
+              <details><summary>Comment se passe une vente ?</summary>
+                <p>Tu partages le lien de ta boutique depuis ta vidéo ou ta bio. Ton client y retrouve l’offre et passe commande. Ici, tout le parcours est simulé. Le paiement et la livraison de fichiers sont encore en phase de test avant l’ouverture au public.</p></details>
+              <details id="pricing"><summary>Que puis-je essayer gratuitement ?</summary>
+                <p>La démo sur cette page est gratuite et sans inscription. Les chiffres et les scripts sont des exemples préparés à l’avance. Aucun paiement n’est effectué. La création assistée par IA est en test local et peut entraîner des frais d’API. Les tarifs de la version publique restent à définir.</p></details>
+            </div>
+          </div>
+        </section>
+        <section class="close section" aria-labelledby="close-title">
+          <h2 id="close-title">Quelle vidéo présentera ton produit ?</h2>
+          <a class="button" href="#demo">Essayer la démo <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        </section>
+      </main>
+      <footer class="wrap">
+        <a class="brand" href="#top" aria-label="Shopway, retour en haut"><img src="/public/assets/shopway/mark.svg" alt="" width="19" height="26">shopway</a>
+        <small lang="en">The way to sell.</small>
+        <nav aria-label="Pied de page"><a href="#features">Fonctionnalités</a><a href="#demo">Démo</a><a href="#faq">FAQ</a><a href="/login.html?next=%2Fworkspace%3Fpage%3Dhome">Se connecter</a></nav>
       </footer>
-    </main>
+    </div>
   </body>
 </html>

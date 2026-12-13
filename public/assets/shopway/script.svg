@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="236" viewBox="0 0 400 236" fill="none">
+  <defs>
+    <linearGradient id="glass" x2=".22" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f8faff"/></linearGradient>
+    <linearGradient id="cursor" x2=".4" y2="1"><stop stop-color="#94b7ff"/><stop offset="1" stop-color="#476bfa"/></linearGradient>
+    <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#f1f5ff"/></linearGradient>
+    <linearGradient id="audio" x2="1" y2="0"><stop stop-color="#91adfe"/><stop offset=".37" stop-color="#547aff"/><stop offset=".37" stop-color="#c5cee3"/><stop offset="1" stop-color="#dfe4f1"/></linearGradient>
+    <filter id="lift" x="-35%" y="-50%" width="170%" height="220%" color-interpolation-filters="sRGB">
+      <feDropShadow dy="13" stdDeviation="13" flood-color="#325497" flood-opacity=".14"/>
+      <feDropShadow dy="2" stdDeviation="2.5" flood-color="#344579" flood-opacity=".07"/>
+    </filter>
+    <filter id="tag" x="-45%" y="-50%" width="190%" height="220%" color-interpolation-filters="sRGB">
+      <feDropShadow dy="5" stdDeviation="5" flood-color="#295aff" flood-opacity=".22"/>
+    </filter>
+  </defs>
+  <g id="Variations" fill="url(#paper)" stroke="#fff">
+    <rect x="95" y="34" width="210" height="101" rx="15" filter="url(#lift)"/>
+    <rect x="76" y="48" width="248" height="111" rx="15" filter="url(#lift)"/>
+  </g>
+  <g id="Content Studio" font-family="Geist,Arial,sans-serif">
+    <rect x="55" y="64" width="290" height="116" rx="16" stroke="#fff" stroke-width="2" fill="url(#glass)" filter="url(#lift)"/>
+    <g id="Script">
+      <rect x="74" y="80" width="22" height="22" rx="6" fill="#e9efff"/>
+      <g stroke="#597df0" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M80 86h6l4 4v6H80Z M86 86v4h4 M83 93h4"/>
+      </g>
+      <text x="104" y="96" font-size="15" font-weight="500" letter-spacing="-.5" fill="#272b38">Script 01</text>
+      <text x="325" y="96" font-size="12" font-weight="500" letter-spacing="-.3" fill="#8590a8" text-anchor="end">00:24</text>
+    </g>
+    <rect x="74" y="116" width="252" height="46" rx="7" fill="#f3f6fc"/>
+    <rect x="74" y="116" width="96" height="46" rx="7" fill="#e0e9ff"/>
+    <path id="Audio waveform" stroke="url(#audio)" stroke-width="3.1" stroke-linecap="round" d="M84 136v6M90 134v10M96 128v22M102 132v14M108 124v30M114 130v18M120 133v12M126 136v6M132 131v16M138 126v26M144 131v16M150 133v12M156 136v6M162 135v8M168 137v4M174 135v8M180 133v12M186 129v20M192 135v8M198 134v10M204 132v14M210 130v18M216 136v6M222 136v6M228 134v10M234 126v26M240 129v20M246 133v12M252 135v8M258 130v18M264 133v12M270 124v30M276 127v24M282 132v14M288 134v10M294 137v4M300 135v8M306 133v12M312 135v8M318 137v4"/>
+    <path d="M169 112V166" stroke="#557aff" stroke-width="1.6"/>
+    <path d="M164 109h10v5l-5 5-5-5Z" fill="#587eff"/>
+    <g id="Hook marker" filter="url(#tag)">
+      <path d="M173 154L196 166L185 169L181 180Z" fill="url(#cursor)" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="190" y="176" width="93" height="33" rx="16.5" fill="url(#cursor)" stroke="#b3c9ff"/>
+      <text x="236.5" y="197.3" font-size="13.5" text-anchor="middle" fill="#fff" font-weight="500" letter-spacing="-.35">Accroche</text>
+    </g>
+  </g>
+</svg>
