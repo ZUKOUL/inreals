@@ -13,15 +13,15 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
   function reset(next='new',key=''){
     mode=next;focus=key;term=kind=length=theme='';sort='date';matches=null;selected.clear();
   }
-  async function mac(op,who,id='',payload={},extra={}){
+  async function mac(op,who,id='',payload={},extra={},renew=false){
     const online=window.shopwayPrivate;
-    const token=online?(await online.session).studio:'local';
-    if(!token)throw Error('Déconnecte-toi puis reconnecte-toi pour autoriser le Mac.');
+    const token=online?await online.studioToken(renew):'local';
     const url=new URL('/api/production',online?'http://127.0.0.1:4174':location.origin);
     url.search=new URLSearchParams({op,avatar:who,id,...extra});
     const blob=payload instanceof Blob;
     const r=await fetch(url,{method:'POST',credentials:'omit',redirect:'error',headers:{'X-Studio':token,'Content-Type':blob?payload.type:'application/json'},body:blob?payload:JSON.stringify(payload),signal:AbortSignal.timeout(op==='render'?120000:20000)})
       .catch(()=>{throw Error('Mac inaccessible. Lance npm run studio sur le Mac et autorise le réseau local.');});
+    if(r.status===403&&online&&!renew)return mac(op,who,id,payload,extra,true);
     if(!r.ok)throw Error((await r.json()).error||'Mac indisponible.');
     return ['scene','video','frame'].includes(op)?r.blob():r.json();
   }

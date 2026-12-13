@@ -87,5 +87,13 @@ window.shopwayPrivate=(()=>{
       }catch(err){box.querySelector('p').textContent=err.message;}
     });
   }
-  return {login,session,controls,request};
+  let active=session;
+  async function studioToken(renew=false){
+    if(renew)active=post({op:'session'});
+    const token=(await active)?.studio;
+    if(!renew&&(!token||Number(token.split('.')[0])<=Date.now()))return studioToken(true);
+    if(!token)throw Error('Autorisation temporairement indisponible. Réessaie dans un instant.');
+    return token;
+  }
+  return {login,session,controls,request,studioToken};
 })();

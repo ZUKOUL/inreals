@@ -1,4 +1,4 @@
-import {createHash, createCipheriv,createDecipheriv,randomBytes,createPrivateKey, sign, verify} from 'node:crypto';
+import {createHmac,createHash, createCipheriv,createDecipheriv,randomBytes,createPrivateKey, sign, verify} from 'node:crypto';
 import {mkdtempSync,readFileSync,writeFileSync,mkdirSync,rmSync,readdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -115,7 +115,12 @@ export default async function handler(req,res){
     check(Number(expires)>Date.now() && signature && verify(null,Buffer.from(expires+'.'+key),ownerKey,Buffer.from(signature,'base64url')),401,'Code incorrect ou session expirée.');
     const cloud=!!process.env.SHOPWAY_BLOB_READ_WRITE_TOKEN;
     if(login)res.setHeader('Set-Cookie',cookie+'='+ticket+flags+'43200');
-    if(login||input.op==='session')return send(200,{ok:true,cloud,studio:mac?expires+'.'+mac:null});
+    if(login||input.op==='session'){
+      // Existing sessions predate the optional fourth cookie field. Authenticate first.
+      const scoped=createHmac('sha256',Buffer.from(key,'base64url')).update('shopway/local-session/v1').digest();
+      const proof=createHmac('sha256',scoped).update('studio-mac/'+expires).digest('base64url');
+      return send(200,{ok:true,cloud,studio:expires+'.'+(mac||proof)});
+    }
     check(!!input.cloud===cloud,409,'Le stockage a changé. Recharge la page.');
     const result=await run(input,Buffer.from(key,'base64url'),cloud);
     check(JSON.stringify(result).length<4300000,413,'Export trop volumineux. Télécharge les fichiers séparément.');
