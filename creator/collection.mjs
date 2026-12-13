@@ -6,6 +6,14 @@ import {addTask,record} from './planner.mjs';
 const key=z.uuid();
 const formats=['Face caméra','Sans visage','Capture d’écran','Animation','Diaporama','À vérifier'];
 export function correct(db,source,input){
+  if(input.action==='script'){
+    const {avatar,job,index,text,previous}=z.object({avatar:z.string(),job:key,index:z.number().int().min(0).max(2),text:z.string().trim().min(1).max(2000),previous:z.string().max(2000)}).parse(input);
+    const p=production(db,source);
+    check(p.avatar===avatar&&p.job===job&&p.state!=='pending'&&p.result.scripts?.[index]===previous,'Cette version a changé. Copie tes modifications puis rouvre la vidéo.',409);
+    p.result.scripts[index]=text;
+    db.prepare('UPDATE productions SET result=?,updated=? WHERE source=?').run(JSON.stringify(p.result),now(),source);
+    return {text};
+  }
   const changes=z.object({avatar:z.string(),format:z.enum(formats),theme:z.string().trim().max(100)}).parse(input);
   const p=production(db,source);
   check(p.avatar===changes.avatar && p.state!=='pending','Impossible de modifier ce classement.',409);

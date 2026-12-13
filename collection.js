@@ -131,7 +131,7 @@ window.shopwayCollection=function({api,esc,icon,state,avatar,refresh,draw,toast,
         ${d.transcript?'<details><summary>Transcription originale</summary><p>'+esc(d.transcript)+'</p></details>':''}
         ${p&&p.state!=='pending'?'<details data-tags><summary>'+esc([r.format||'Classer cette vidéo',r.theme,r.recit].filter(Boolean).join(' · '))+'</summary><select aria-label="Format visuel">'+['Face caméra','Sans visage','Capture d’écran','Animation','Diaporama','À vérifier'].map(f=>option(f,f,r.format||'À vérifier')).join('')+'</select><input aria-label="Thème" maxlength="100" placeholder="Thème" value="'+esc(r.theme||'')+'">'+btn('tags','Enregistrer le classement')+'</details>':''}
         ${r.angle?'<p>'+esc(r.angle)+'</p>':''}
-        ${(r.scripts||[]).map((text,i)=>`<details ${!i?'open':''}><summary>${['Version principale','Autre accroche','Version courte'][i]}</summary><p>${esc(text)}</p>${btn('copy','Copier')}</details>`).join('')}
+        ${(r.scripts||[]).map((text,i)=>`<details ${!i?'open':''}><summary>${['Version principale','Autre accroche','Version courte'][i]}</summary><div data-version="${i}"><p>${esc(text)}</p>${btn('copy','Copier')}${p.state==='pending'?'':btn('rewrite','Modifier')}</div></details>`).join('')}
         <div data-render></div>
         ${node.closest('.lib-detail')&&p?.state!=='pending'?btn('retry',p?'Relancer sur le Mac':'Préparer sur le Mac')+btn('edit','Modifier la source'):''}`;
       if(r.video)display(node.querySelector('video'),'video',s.avatar,s.id);
@@ -149,7 +149,10 @@ window.shopwayCollection=function({api,esc,icon,state,avatar,refresh,draw,toast,
           scene.onchange();
           const button=area.querySelector('button');
           if(button)button.onclick=async()=>{
-            const payload={scene:scene.value,index:Number(variant.value),approved:true,facecam:r.format==='Face caméra',job:d.job};
+            if(node.querySelector('[data-draft]')){toast('Enregistre tes modifications avant le rendu.');return;}
+            const script=node.querySelectorAll('[data-version] p')[Number(variant.value)].textContent;
+            if(script.length>850){toast('Raccourcis la version à 850 caractères pour le rendu.');return;}
+            const payload={script,scene:scene.value,index:Number(variant.value),approved:true,facecam:r.format==='Face caméra',job:d.job};
             if(!payload.scene||!confirm('Envoyer le texte à ElevenLabs et la photo avec la voix à Kling via fal ? Opération payante, environ 1,69 $ pour 30 s de vidéo hors voix.'))return;
             button.disabled=true;
             const output=area.querySelector('output');
@@ -224,7 +227,7 @@ window.shopwayCollection=function({api,esc,icon,state,avatar,refresh,draw,toast,
       if(k==='resume'){network='';pump();return;}
       if(k==='item'){focus=b.dataset.id;draw();return;}
       if(k==='edit'){const id=focus;reset();draw();const s=el('.st-origin select');s.value=id;s.dispatchEvent(new Event('change',{bubbles:true}));return;}
-      if(k==='retry'){await add({avatar:avatar(),ids:[focus],retry:true});draw();return;}
+      if(k==='retry'){if(state().collection.find(x=>x.source===focus)?.hasScripts&&!confirm('Remplacer les trois scripts et tes corrections par une nouvelle rédaction ?'))return;await add({avatar:avatar(),ids:[focus],retry:true});draw();return;}
       if(k==='remove'){if(confirm('Retirer cette photo du Mac ?')){await mac('remove',avatar(),b.dataset.id);scenes();}return;}
       if(k==='tags'){
         const panel=b.closest('[data-preview]');
@@ -232,6 +235,33 @@ window.shopwayCollection=function({api,esc,icon,state,avatar,refresh,draw,toast,
         const s=state().sources.find(x=>x.id===id);
         await api('production/'+id,{avatar:s.avatar,format:b.parentNode.querySelector('select').value,theme:b.parentNode.querySelector('input').value},'PATCH');
         await refresh(false);if(panel.isConnected)preview(panel,id);return;
+      }
+      if(k==='rewrite'){
+        const box=b.closest('[data-version]');
+        const node=box.closest('[data-preview]');
+        const id=node.dataset.preview;
+        const p=state().collection.find(x=>x.source===id);
+        const owner=state().sources.find(x=>x.id===id).avatar;
+        const paragraph=box.querySelector('p');
+        const previous=paragraph.textContent;
+        const draft=document.createElement('div');
+        draft.innerHTML='<textarea data-draft aria-label="Modifier le script" maxlength="2000"></textarea><small></small><div><button type="button">Enregistrer</button><button type="button">Annuler</button></div><output role="alert"></output>';
+        box.hidden=true;box.after(draft);
+        const area=draft.querySelector('textarea');
+        area.value=previous;
+        area.oninput=()=>{draft.querySelector('small').textContent=area.value.length+' caractères · environ '+Math.ceil(area.value.trim().split(/\s+/).length/2.5)+' s';};
+        area.oninput();area.focus();
+        const [save,cancel]=draft.querySelectorAll('button');
+        const close=()=>{draft.remove();box.hidden=false;};
+        cancel.onclick=close;
+        save.onclick=async()=>{
+          save.disabled=cancel.disabled=area.disabled=true;
+          try{
+            const r=await api('production/'+id,{action:'script',avatar:owner,job:p.job,previous,index:Number(box.dataset.version),text:area.value},'PATCH');
+            paragraph.textContent=r.text;close();
+          }catch(err){draft.querySelector('output').textContent=err.message;save.disabled=cancel.disabled=area.disabled=false;}
+        };
+        return;
       }
       if(k==='copy'){await navigator.clipboard.writeText(b.parentNode.querySelector('p').textContent);b.textContent='Copié';return;}
       if(k==='all'){

@@ -561,7 +561,7 @@ window.shopwayCreator = function ({
 
   const library=window.shopwayCollection({api,esc,icon,state:()=>data,avatar:()=>selected,toast,
     draw:()=>{sourceId=runId='';result=null;draw();},
-    refresh:async()=>{data=await api('state');if(app.page==='today'&&!document.querySelector('.cr-form'))draw();},
+    refresh:async()=>{data=await api('state');if(app.page==='today'&&!document.querySelector('.cr-form,[data-draft]'))draw();},
     goTasks:(day,ids)=>{desk.showDay(day,selected,ids);navigate('today');}
   });
   const desk=window.shopwayDesk({library,api,request,esc,icon,app,toast,navigate,choose,activity,labels,
