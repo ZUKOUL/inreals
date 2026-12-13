@@ -375,6 +375,8 @@ window.shopwayCreator = function ({
       clearTimeout(delay);
       disable(false);fail('');
       at('[data-audio]').hidden=true;
+      field('competitor').querySelector('[data-detected]')?.remove();
+      more.querySelector('summary').firstChild.textContent='Transcription et objectif ';
       const url=field('url').value.trim();
       for(const name of ['title','competitor','transcript']){
         if(!field(name).dataset.edited)field(name).value='';
@@ -390,6 +392,22 @@ window.shopwayCreator = function ({
         try{
           const info=await api('inspect',{avatar:selected,url});
           if(!form.isConnected||seq!==version)return;
+          field('competitor').querySelector('[data-detected]')?.remove();
+          if(info.profile&&!info.competitor){
+            const option=new Option(new URL(info.profile).pathname.slice(1)+' · Suivre','detected');
+            option.dataset.detected=info.profile;
+            field('competitor').append(option);
+            info.competitor='detected';
+          }
+          if(!info.transcript&&info.platform==='YouTube'&&window.shopwayPrivate){
+            note.textContent='Recherche des sous-titres depuis ton Mac…';
+            try{
+              const id=new URL(info.url).searchParams.get('v');
+              const r=await fetch('http://127.0.0.1:4173/api/public-captions?video='+encodeURIComponent(id),{headers:{'X-Shopway-Captions':'youtube'},credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10500)});
+              if(r.ok){const local=await r.json();info.transcript=local.transcript;info.truncated=local.truncated;}
+            }catch{}
+            if(seq!==version||!form.isConnected)return;
+          }
           for(const name of ['title','competitor','transcript']){
             if(!field(name).dataset.edited)field(name).value=info[name]||'';
           }
@@ -708,6 +726,10 @@ window.shopwayCreator = function ({
     const file = formData.get('file');
     const body = { avatar: selected };
     for (const k of ['competitor', 'title', 'url', 'transcript']) body[k] = formData.get(k) || '';
+    if(body.competitor==='detected'){
+      body.profileUrl=document.querySelector('.st-form [data-detected]')?.dataset.detected||'';
+      body.competitor='';
+    }
     if (!body.title.trim())
       body.title = (file?.name || body.url.split('?')[0] || body.transcript).trim().slice(0, 100);
     if (!body.title) throw new Error('Choisis un fichier ou saisis un lien ou une transcription.');

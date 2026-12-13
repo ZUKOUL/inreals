@@ -119,3 +119,29 @@ export async function transcribe(input,env=process.env,fetcher=limited){
   check(text,'Aucune parole détectée.');
   return {transcript:text.slice(0,20000),truncated:text.length>20000};
 }
+
+// No local workspace, files, secrets or arbitrary URLs are exposed on this endpoint.
+export async function desktopCaptions(req,res){
+  if(process.env.VERCEL||req.headers.host!=='127.0.0.1:4173'||req.headers.origin!=='https://www.shopway.ai'||req.socket.remoteAddress!=='127.0.0.1'){
+    res.writeHead(403);res.end();return;
+  }
+  res.setHeader('Access-Control-Allow-Origin','https://www.shopway.ai');
+  res.setHeader('Vary','Origin');
+  res.setHeader('Cache-Control','no-store');
+  if(req.method==='OPTIONS'){
+    res.setHeader('Access-Control-Allow-Methods','GET');
+    res.setHeader('Access-Control-Allow-Headers','X-Shopway-Captions');
+    res.writeHead(204);res.end();return;
+  }
+  const vid=new URL(req.url,'http://127.0.0.1:4173').searchParams.get('video');
+  if(req.method!=='GET'||req.headers['x-shopway-captions']!=='youtube'||!vid||!/^[a-zA-Z0-9_-]{11}$/.test(vid)){
+    res.writeHead(400);res.end();return;
+  }
+  let transcript='';
+  try{
+    const segments=await fetchTranscript(vid,{videoFetch:ytFetch,playerFetch:ytFetch,transcriptFetch:ytFetch});
+    transcript=plain(toPlainText(segments));
+  }catch{}
+  res.writeHead(200,{'Content-Type':'application/json;charset=utf-8'});
+  res.end(JSON.stringify({transcript:transcript.slice(0,20000),truncated:transcript.length>20000}));
+}

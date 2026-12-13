@@ -25,6 +25,7 @@ const source = z.strictObject({
   url: z.string().trim().max(1000).default(''),
   transcript: z.string().trim().max(20000).default(''),
   authorized: z.literal(true).optional(),
+  profileUrl: line(1000).optional(),
 });
 export function avatar(db, key) {
   const row = db.prepare('SELECT * FROM avatars WHERE id=?').get(key);
@@ -171,6 +172,13 @@ export function addSource(db, data, file) {
   avatar(db, s.avatar);
   check(s.url || s.transcript || file, 'Ajoute une URL, une transcription ou une vidéo.');
   const { platform, url } = s.url ? social(s.url) : {};
+  if(s.profileUrl&&!s.competitor){
+    const author=social(s.profileUrl,true);
+    check(author.platform===platform,'Compte différent de la plateforme vidéo.');
+    const lookup=()=>db.prepare('SELECT id FROM competitors WHERE avatar=? AND url=?').get(s.avatar,author.url);
+    if(!lookup())follow(db,{avatar:s.avatar,name:new URL(author.url).pathname.slice(1).slice(0,100),url:author.url});
+    s.competitor=lookup().id;
+  }
   checkCompetitor(db, s.competitor, s.avatar, platform);
   const digest = hash(JSON.stringify([s.competitor || null, url, s.transcript, file?.hash]));
   const existing = db.prepare('SELECT id FROM sources WHERE avatar=? AND digest=?').get(s.avatar, digest);

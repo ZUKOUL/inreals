@@ -178,7 +178,7 @@ export function createAPI(directory, http, options = {}) {
         if (path === 'avatars') return { id: saveProfile(db, null, body) };
         if (path === 'memories') return remember(db, body);
         if (path === 'competitors') return follow(db, body);
-        if (path === 'sources') return { id: addSource(db, body) };
+        if (path === 'sources') return { id: atomic(db,()=>addSource(db, body)) };
         if (path === 'plan') return atomic(db, () => plan(db, paris(), body.minutes));
         if (path === 'tasks') return { id: atomic(db, () => addTask(db, body)) };
         if (path === 'snapshots') return capture(db, body);
