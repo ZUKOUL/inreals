@@ -1,3 +1,4 @@
+import {collect,finish,production,summary} from './collection.mjs';
 import {inspectLink,transcribe} from './links.mjs';
 import { mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,6 +39,7 @@ export function createAPI(directory, http, options = {}) {
     });
     return {
       today: today(db, day),
+      collection:summary(db),
       avatars: all('SELECT * FROM avatars ORDER BY rowid'),
       portraits: all('SELECT * FROM portraits'),
       memories: all('SELECT * FROM memories ORDER BY created DESC'),
@@ -93,6 +95,7 @@ export function createAPI(directory, http, options = {}) {
       405
     );
     if (resource === 'sources') {
+      check(!db.prepare("SELECT 1 FROM tasks WHERE evidence=? AND planKey LIKE 'video/%' AND status!='reject'").get(key),'Référence associée à une tâche.',409);
       check(
         !db.prepare("SELECT 1 FROM runs WHERE source=? AND status IN ('queued','running')").get(key),
         'Analyse en cours.',
@@ -124,6 +127,7 @@ export function createAPI(directory, http, options = {}) {
     );
     if (req.method === 'GET') {
       if (path === 'state') return state();
+      if(resource==='production' && key)return production(db,key);
       if(resource==='sources' && key)return db.prepare('SELECT transcript FROM sources WHERE id=?').get(key);
       if (resource==='tasks' && key) return db.prepare('SELECT * FROM events WHERE task=? ORDER BY id DESC').all(key);
       if (resource === 'runs' && key) {
@@ -151,6 +155,7 @@ export function createAPI(directory, http, options = {}) {
             'memories',
             'competitors',
             'sources',
+            'productions',
             'tasks',
             'steps',
             'portraits',
@@ -173,6 +178,18 @@ export function createAPI(directory, http, options = {}) {
         if (resource === 'runs') return worker.edit(key, body);
       }
       if (req.method === 'POST') {
+        if(path==='localmovie'){
+          const {digest,...fields}=z.object({digest:z.string().regex(/^[a-f0-9]{64}$/),avatar:z.string(),title:z.string(),transcript:z.string(),url:z.string()}).parse(body);
+          return {id:atomic(db,()=>addSource(db,fields,{hash:digest,mime:null}))};
+        }
+        if(path==='collection')return atomic(db,()=>collect(db,body));
+        if(resource==='production' && key)return atomic(db,()=>finish(db,key,body));
+        if(path==='search'){
+          const {avatar,q}=z.object({avatar:z.string(),q:z.string().max(200)}).parse(body);
+          const fold=v=>String(v||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+          return db.prepare('SELECT id,title,transcript,url FROM sources WHERE avatar=?').all(avatar)
+            .filter(r=>fold([r.title,r.transcript,r.url].join(' ')).includes(fold(q))).map(r=>r.id);
+        }
         if (path === 'inspect') return inspectLink(db,body);
         if (path === 'transcribe') return transcribe(body);
         if (path === 'avatars') return { id: saveProfile(db, null, body) };

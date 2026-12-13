@@ -109,13 +109,13 @@ export default async function handler(req,res){
       const seed=Buffer.from(input.code,'base64url');
       const signer=createPrivateKey({format:'der',type:'pkcs8',key:Buffer.concat([Buffer.from('302e020100300506032b657004220420','hex'),seed])});
       const payload=(Date.now()+43200000)+'.'+hash(Buffer.concat([Buffer.from('shopway-vault-v1/'),seed])).toString('base64url');
-      ticket=payload+'.'+sign(null,Buffer.from(payload),signer).toString('base64url');
+      ticket=payload+'.'+sign(null,Buffer.from(payload),signer).toString('base64url')+'.'+sign(null,Buffer.from('studio-mac/'+payload.split('.')[0]),signer).toString('base64url');
     }
-    const [expires,key,signature]=String(ticket||'').split('.');
+    const [expires,key,signature,mac]=String(ticket||'').split('.');
     check(Number(expires)>Date.now() && signature && verify(null,Buffer.from(expires+'.'+key),ownerKey,Buffer.from(signature,'base64url')),401,'Code incorrect ou session expirée.');
     const cloud=!!process.env.SHOPWAY_BLOB_READ_WRITE_TOKEN;
     if(login)res.setHeader('Set-Cookie',cookie+'='+ticket+flags+'43200');
-    if(login||input.op==='session')return send(200,{ok:true,cloud});
+    if(login||input.op==='session')return send(200,{ok:true,cloud,studio:mac?expires+'.'+mac:null});
     check(!!input.cloud===cloud,409,'Le stockage a changé. Recharge la page.');
     const result=await run(input,Buffer.from(key,'base64url'),cloud);
     check(JSON.stringify(result).length<4300000,413,'Export trop volumineux. Télécharge les fichiers séparément.');

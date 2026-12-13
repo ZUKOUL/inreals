@@ -42,14 +42,17 @@ export function openDB(path) {
   db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;');
   atomic(db, () => {
     const version = db.prepare('PRAGMA user_version').get().user_version;
-    if (version === 2) return;
+    if (version === 3) return;
+    const collection = () => db.exec(readFileSync(new URL('./migrations/003.up.sql', import.meta.url), 'utf8'));
+    if (version === 2) return collection();
     const upgrade = () => db.exec(readFileSync(new URL('./migrations/002.up.sql', import.meta.url), 'utf8'));
-    if (version === 1) return upgrade();
+    if (version === 1) {upgrade();return collection();}
     if (version !== 0) throw new Error('Version de la base Creator incompatible');
     db.exec(readFileSync(new URL('./migrations/001.up.sql', import.meta.url), 'utf8'));
     const insert = db.prepare('INSERT INTO avatars VALUES (?,?,?,?,?,?,?,?)');
     for(const key of ['lio','chanel']) insert.run(key,key,'-','-','-','-','-',now());
     upgrade();
+    collection();
   });
   return db;
 }

@@ -19,6 +19,7 @@ function taskFor(db,key) {
 }
 
 const templates = {
+  video:['Relire la transcription et choisir un script','Vérifier la voix et le décor de l’avatar','Contrôler la vidéo brute et signaler l’avatar virtuel'],
   research: ['Choisir une vidéo pertinente pour ce public', 'Vérifier les droits et enregistrer la référence', 'Noter ce qui retient l’attention au début'],
   memory: ['Identifier une question récurrente', 'Indiquer sa source ou la marquer comme hypothèse'],
   write: ['Ouvrir une référence dans le Studio', 'Préparer trois variantes', 'Sélectionner une accroche à tester'],
@@ -41,7 +42,7 @@ export function syncDesk(db,day) {
     AND NOT EXISTS (SELECT 1 FROM steps WHERE task=tasks.id)`).all();
   const insert = db.prepare('INSERT INTO steps(id,task,title) VALUES(?,?,?)');
   for(const t of empty) {
-    const type=t.run?'review':t.planKey.split('/').pop();
+    const type=t.run?'review':t.planKey.startsWith('video/')?'video':t.planKey.split('/').pop();
     if(type==='write' && !t.progress && !t.locked){
       const a=db.prepare('SELECT * FROM avatars WHERE id=?').get(t.avatar);
       const brief=[
@@ -121,6 +122,11 @@ export function documents(db,key) {
   const steps=db.prepare('SELECT * FROM steps WHERE task=? ORDER BY rowid').all(key);
   const lines=[task.title,who.name+' · '+who.product,task.day+' · '+task.minutes+' min',task.reason,'À livrer · '+task.deliverable,...steps.map(s=>(s.done?'[x] ':'[ ] ')+s.title)];
   const docs=[{id:'brief',name:'Brief.txt',bytes:Buffer.from(lines.join('\n\n'))}];
+  if(task.planKey?.startsWith('video/')){
+    const source=db.prepare('SELECT s.url,s.transcript,p.result FROM sources s JOIN productions p ON p.source=s.id WHERE s.id=? AND s.avatar=?').get(task.evidence,task.avatar);
+    if(source?.transcript)docs.push({id:'text',name:'Transcription.txt',bytes:Buffer.from(source.transcript)});
+    if(source)JSON.parse(source.result).scripts?.forEach((script,i)=>docs.push({id:'script'+i,name:'Version-'+(i+1)+'.txt',bytes:Buffer.from(script)}));
+  }
   if(task.run){
     const run=db.prepare('SELECT mode,pack,analysis FROM runs WHERE id=?').get(task.run);
     const intro=run.mode==='demo'?'DÉMO · Exemples préparés sans analyse réelle':'Brouillons à vérifier';

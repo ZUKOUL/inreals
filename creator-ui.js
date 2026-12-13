@@ -341,8 +341,9 @@ window.shopwayCreator = function ({
       </details>
       <button type="button" class="cr-text" data-audio hidden>Transcrire l’audio avec Supadata</button>
       ${live?select('Mode','mode','demo',[['demo','Exemples · 0 €'],['live',models.join(' → ')+' · '+euros(reserve)+' max. estimés']]):''}
-      <div class="st-footer"><button type="button" data-keep class="ws-button ws-button--secondary">Enregistrer</button><button type="submit" class="ws-button ws-button--primary">${live?'Créer trois scripts':'Voir trois scripts de démo'} ${icon('arrow-up-right')}</button></div>
-      <small>${live?'Vérifie le mode choisi avant de continuer.':'Les scripts sont des exemples. La transcription récupérée reste consultable et modifiable.'}</small>
+      <div class="st-footer"><button type="button" class="ws-button ws-button--primary" data-prepare>Préparer sur le Mac</button></div>
+      <details class="st-more"><summary>Autres options</summary><div class="st-footer"><button type="button" data-keep class="ws-button ws-button--secondary">Enregistrer</button><button type="submit" class="ws-button ws-button--primary">${live?'Créer trois scripts':'Voir trois scripts de démo'} ${icon('arrow-up-right')}</button></div>
+      <small>${live?'Vérifie le mode choisi avant de continuer.':'Le mode démo montre des exemples sans analyser la vidéo.'}</small></details>
       </div>`;
     return `<section class="st-main"><header><h2>Quelle vidéo veux-tu adapter ?</h2><p>Colle un lien YouTube, TikTok ou Instagram.</p></header>
       <form class="cr-form st-form" data-cr-form="generate">
@@ -368,9 +369,42 @@ window.shopwayCreator = function ({
     const more=at('details');
     const step=at('.st-step');
     const fail=msg=>{at('[role=alert]').textContent=msg;at('[role=alert]').hidden=!msg;};
-    const disable=(busy)=>{for(const b of form.querySelectorAll('[data-keep],[type=submit],[data-audio]'))b.disabled=busy;form.dataset.loading=String(busy);};
+    const disable=(busy)=>{for(const b of form.querySelectorAll('[data-prepare],[data-keep],[type=submit],[data-audio]'))b.disabled=busy;form.dataset.loading=String(busy);};
+    const prepare=at('[data-prepare]');
     let version=0,delay;
+    async function prepareSource(seq,automatic=false){
+      const who=selected;
+      const fd=new FormData(form);
+      const file=selectedFile();
+      const existing=sourceFor(fd.get('source'));
+      const args={avatar:who,product:fd.get('product'),objective:fd.get('objective')};
+      let id;
+      if(file){
+        if(file.size>48*1048576)throw Error('48 Mo maximum sur le Mac.');
+        await library.mac('info',who);
+        const info=await api('localmovie',{avatar:who,title:fd.get('title')||file.name,transcript:fd.get('transcript')||'',url:fd.get('url')||'',digest:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('')});
+        id=info.id;
+        await library.mac('upload',who,id,file);
+      }else if(existing&&!existing.url&&!fd.get('transcript'))id=existing.id;
+      else id=(await saveSource(fd)).id;
+      if(seq!==version||!form.isConnected)return;
+      await library.add({...args,ids:[id],retry:!automatic});
+      if(!form.isConnected||seq!==version)return;
+      prepare.dataset.autoId=id;
+      prepare.textContent='Ouvrir dans la collection';
+      if(!automatic){library.reset('library',id);draw();}
+    }
+    prepare.onclick=async()=>{
+      if(prepare.dataset.autoId){library.reset('library',prepare.dataset.autoId);draw();return;}
+      if(!form.reportValidity())return;
+      disable(true);
+      try{await prepareSource(version);}catch(e){fail(e.message);}finally{disable(false);}
+    };
+    function changed(){delete prepare.dataset.autoId;prepare.textContent='Préparer sur le Mac';}
+    for(const name of ['title','competitor','transcript','product','objective'])field(name).addEventListener('input',changed);
+
     function inspect(){
+      changed();
       const seq=++version;
       clearTimeout(delay);
       disable(false);fail('');
@@ -415,18 +449,28 @@ window.shopwayCreator = function ({
           if(info.transcript)more.querySelector('summary').firstChild.textContent='Lire la transcription et ajuster l’objectif ';
           else if(!info.audio)note.textContent+='. Tu peux conserver le lien seul ou compléter le texte.';
           at('[data-audio]').hidden=!info.audio||!!info.transcript;
+          if(!source&&!selectedFile()&&seq===version){
+            note.textContent=note.textContent.split('. Tu peux')[0]+' · Préparation automatique';
+            await prepareSource(seq,true);
+          }
         }catch(e){if(seq===version){note.textContent='';fail(e.message);}}
         finally{if(seq===version)disable(false);}
       },420);
     }
     for(const name of ['title','competitor','transcript'])field(name).addEventListener('input',()=>{field(name).dataset.edited='true';});
-    field('url').oninput=inspect;
+    field('url').oninput=()=>{
+      if(field('url').value!==source?.url){
+        for(const n of ['title','transcript','competitor'])delete field(n).dataset.edited;
+      }
+      inspect();
+    };
     at('[data-paste]').onclick=async()=>{
-      try{field('url').value=(await navigator.clipboard.readText()).trim();inspect();}
+      try{field('url').value=(await navigator.clipboard.readText()).trim();field('url').oninput();}
       catch{field('url').focus();fail('Colle le lien dans le champ avec ⌘ V ou Ctrl V.');}
     };
     at('[data-text]').onclick=()=>{step.hidden=false;more.open=true;field('transcript').focus();};
     field('file').onchange=()=>{
+      changed();
       const file=selectedFile();
       at('.st-drop span').textContent=file?.name||'Importer une vidéo';
       if(!file)return;
@@ -472,6 +516,9 @@ window.shopwayCreator = function ({
     };
     if(source){
       step.hidden=false;
+      if(data.collection.some(p=>p.source===source.id)){
+        prepare.dataset.autoId=source.id;prepare.textContent='Ouvrir dans la collection';
+      }
       if(source.modality==='link'||source.modality==='youtube')inspect();
       if(source.modality==='text')api('sources/'+source.id).then(s=>{
         if(form.isConnected&&!version&&!field('transcript').dataset.edited)field('transcript').value=s.transcript;
@@ -508,11 +555,16 @@ window.shopwayCreator = function ({
           )
           .join('')}</details>`
       : '';
-    return '<div class="st-head"><h1>Content Studio</h1>'+tabs()+'</div>'+(result?output()+history:
+    return '<div class="st-head"><h1>Content Studio</h1>'+tabs()+'</div>'+library.header()+(result?output()+history:library.mode!=='new'?library.content():
       studioForm(current,refs)+'<div class="st-archive"><details><summary>Historique · '+runs.length+'</summary>'+history+'</details>'+ledger+'</div>');
   }
 
-  const desk=window.shopwayDesk({api,request,esc,icon,app,toast,navigate,choose,activity,labels,
+  const library=window.shopwayCollection({api,esc,icon,state:()=>data,avatar:()=>selected,toast,
+    draw:()=>{sourceId=runId='';result=null;draw();},
+    refresh:async()=>{data=await api('state');if(app.page==='today'&&!document.querySelector('.cr-form'))draw();},
+    goTasks:day=>{desk.showDay(day,selected);navigate('today');}
+  });
+  const desk=window.shopwayDesk({library,api,request,esc,icon,app,toast,navigate,choose,activity,labels,
     state:()=>data, avatar:()=>selected, refresh:()=>render(app.routeToken,true), draw, action,
     fields:{modal,field,number,select,textarea,grid}
   });
@@ -523,6 +575,7 @@ window.shopwayCreator = function ({
     setContent('<div class="cr-page">' + pages[app.page]() + '</div>');
     desk.mount();
     if(app.page==='studio')wireStudio();
+    library.mount();
   }
   async function render(token = app.routeToken, quiet = false) {
     stop();
@@ -574,6 +627,7 @@ window.shopwayCreator = function ({
     );
   }
   function choose(key) {
+    library.reset();
     selected = key;
     sourceId = runId = '';
     result = null;
@@ -604,6 +658,7 @@ window.shopwayCreator = function ({
       const t = data.today.schedule.find((item) => item.id === key);
       choose(t.avatar);
       if (sourceFor(t.evidence)) sourceId = t.evidence;
+      if(t.planKey?.startsWith('video/'))library.reset('library',t.evidence);
       if(t.run) runId=t.run;
       return navigate(t.action);
     }
@@ -848,6 +903,7 @@ window.shopwayCreator = function ({
     if (!el) return;
     e.preventDefault();
     if(el.dataset.loading==='true')return;
+    if(el.classList.contains('st-form')&&!e.submitter?.closest('details')){el.querySelector('[data-prepare]').click();return;}
     const submitter = el.querySelector('[type=submit]');
     const alert = el.querySelector('[role=alert]');
     alert.hidden = true;

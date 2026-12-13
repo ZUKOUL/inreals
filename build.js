@@ -21,6 +21,7 @@ const files = [
   'desk.css',
   'desk.js',
   'private.js',
+  'collection.js',
   'creator-ui.js',
   'creator.css'
 ];

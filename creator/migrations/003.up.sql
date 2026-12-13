@@ -1,0 +1,6 @@
+CREATE TABLE productions (
+  source TEXT PRIMARY KEY REFERENCES sources ON DELETE CASCADE,
+  job TEXT UNIQUE NOT NULL, state TEXT NOT NULL, result TEXT NOT NULL DEFAULT '{}',
+  objective TEXT NOT NULL, product TEXT NOT NULL, updated TEXT NOT NULL
+) STRICT;
+PRAGMA user_version=3;

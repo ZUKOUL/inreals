@@ -1,6 +1,6 @@
 'use strict';
 
-window.shopwayDesk = function({api,request,esc,icon,app,toast,navigate,choose,activity,labels,state,avatar,refresh,draw,action,fields}){
+window.shopwayDesk = function({library,api,request,esc,icon,app,toast,navigate,choose,activity,labels,state,avatar,refresh,draw,action,fields}){
 
   const $=selector=>document.querySelector(selector);
   const day=()=>state().today.day;
@@ -34,6 +34,12 @@ window.shopwayDesk = function({api,request,esc,icon,app,toast,navigate,choose,ac
   const people=()=>state().avatars.map(a=>[a.id,a.name]);
   function fileList(t){
     const files=[{id:'brief',name:'Brief.txt'}];
+    if(t.planKey?.startsWith('video/')){
+      const s=state().sources.find(x=>x.id===t.evidence);
+      const p=state().collection.find(x=>x.source===t.evidence);
+      if(s?.modality==='text'||p?.hasScripts)files.push({id:'text',name:'Transcription.txt'});
+      if(p?.hasScripts)for(let i=0;i<3;i++)files.push({id:'script'+i,name:'Version-'+(i+1)+'.txt'});
+    }
     if(t.run)files.push({id:'scripts',name:'Scripts.txt'},{id:'analysis',name:'Analyse.json'});
     return [...files,...state().today.attachments.filter(f=>f.task===t.id)];
   }
@@ -228,6 +234,7 @@ window.shopwayDesk = function({api,request,esc,icon,app,toast,navigate,choose,ac
       ${property('pie-chart','Progression',`<input type="range" min="0" max="100" step="1" value="${t.progress}" data-range ${editable?'':'disabled'} style="--pct:${t.progress}%" aria-label="Progression"><output>${t.progress}%</output>`)}
       ${property('users','Avatar',portrait(t.avatar)+esc(a.name))}</dl>
       <div class="dk-description"><p>${esc(t.reason)}</p>${esc(t.deliverable)} ${cmd('goto','Ouvrir · '+meta[t.action][0]+icon('arrow-up-right'))}</div>
+      ${t.planKey?.startsWith('video/')?'<section data-preview="'+esc(t.evidence)+'"></section>':''}
       <div class="dk-attachments"><span>${icon('receipt')}Pièces jointes</span>${cmd('bundle',icon('download')+'Tout télécharger')}</div>
       <div class="dk-files">${files(t,true)}<label class="dk-upload">${icon('plus')}<input type="file" data-attachment aria-label="Joindre un fichier" accept=".pdf,.md,.txt,.csv,.json,.png,.jpeg,.jpg,.webp,.docx,.pptx,.xlsx,.mov,.mp4"></label></div>
       ${tabs}
@@ -235,6 +242,8 @@ window.shopwayDesk = function({api,request,esc,icon,app,toast,navigate,choose,ac
       <p class="dk-error" role="alert"></p></div>`;
     if(first)dialog.showModal();
     else dialog.scrollTop=previous;
+    const video=dialog.querySelector('[data-preview]');
+    if(video)library.preview(video,t.evidence);
     if(draft&&dialog.querySelector('form input'))dialog.querySelector('form input').value=draft;
   }
 
@@ -389,6 +398,6 @@ window.shopwayDesk = function({api,request,esc,icon,app,toast,navigate,choose,ac
     if(lane)await api('details/'+id,{action:'progress',progress:lane===2?100:1},'PATCH');
     filter=dateFilter='';
   }
-  return {mount,unmount,today,overview,afterCreate};
+  return {mount,unmount,today,overview,afterCreate,showDay(d,a){dateFilter=d;filter=a;view='list';}};
 
 };
