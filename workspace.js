@@ -1919,7 +1919,15 @@
   }
 
   async function boot() {
-    if(window.shopwayPrivate){try{await window.shopwayPrivate.session;}catch{location.replace('/login.html');return;}}
+    if (window.shopwayPrivate) {
+      try {
+        await window.shopwayPrivate.session;
+      } catch {
+        const next = encodeURIComponent(location.pathname + location.search);
+        location.replace('/login.html?next=' + next);
+        return;
+      }
+    }
     const existing = $('main.app-shell') || $('main');
     if (!existing || $('.ws-app')) return;
     app.page = currentPage();
