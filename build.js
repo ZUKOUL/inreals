@@ -13,6 +13,8 @@ const files = [
   'auth.css',
   'workspace.css',
   'workspace.js',
+  'dashboard.js',
+  'dashboard.css',
   'store.html',
   'store.css',
   'store.js',

@@ -28,7 +28,8 @@
   const DASHBOARD_DESIGN_KEY = 'corya:dashboard-design:v1';
   const REWARDS_SETTINGS_KEY = 'corya:rewards-settings:v1';
   const DASHBOARD_CHART_TYPES = new Set(['bars', 'line', 'donut']);
-  const DASHBOARD_DESIGNS = new Set(['clean', 'rewards']);
+  const DASHBOARD_DESIGNS = new Set(['statistics', 'clean', 'rewards']);
+  const STATS_THEME_KEY = 'shopway:statistics-theme:v1';
   const REWARDS_ACCENTS = new Set(['violet', 'mint', 'gold']);
   const app = {
     page: 'dashboard',
@@ -567,7 +568,7 @@
   }
 
   function dashboardDesignMenuMarkup() {
-    return `<span>Dashboard design</span><button type="button" data-action="dashboard-design-select" data-design="clean" role="menuitem"><b>Shopway clean</b><small>Light commerce workspace</small></button><button type="button" data-action="dashboard-design-select" data-design="rewards" role="menuitem"><b>Content Rewards</b><small>Dark creator analytics</small></button>`;
+    return `<span>Dashboard design</span><button type="button" data-action="dashboard-design-select" data-design="statistics" role="menuitem"><b>Statistiques</b><small>Revenus et trafic</small></button><button type="button" data-action="dashboard-design-select" data-design="clean" role="menuitem"><b>Shopway clean</b><small>Light commerce workspace</small></button><button type="button" data-action="dashboard-design-select" data-design="rewards" role="menuitem"><b>Content Rewards</b><small>Dark creator analytics</small></button>`;
   }
 
   function dashboardDesignControl() {
@@ -893,6 +894,10 @@
   async function renderDashboard() {
     const token = ++app.routeToken;
     stopRewardsLiveTicker();
+    if (app.dashboardDesign === 'statistics') {
+      app.chartCleanup = window.shopwayStatistics({request, icon, esc, setContent, toast, selectDesign});
+      return;
+    }
     setContent(app.dashboardDesign === 'rewards' ? '<div class="ws-rewards-loading"><span></span><span></span><span></span></div>' : pageTitle('Dashboard', 'Demo data · Revenue, orders and customers.', dashboardHeadingActions()) + '<div class="ws-usage-loading"><span></span><span></span><span></span></div>');
     try {
       const path = queryWith('/api/dashboard', {
@@ -1403,6 +1408,13 @@
     window.shopwayPrivate?.controls();
     const shell = $('.ws-app');
     if (shell) {
+      const stats = app.page === 'dashboard' && app.dashboardDesign === 'statistics';
+      shell.toggleAttribute('data-statistics', stats);
+      const theme = stats ? localStorage.getItem(STATS_THEME_KEY) || 'dark' : localStorage.getItem(THEME_KEY) || 'light';
+      document.documentElement.dataset.theme = theme;
+      $('.ws-theme-icon use')?.setAttribute('href', theme === 'dark' ? '#icon-sun' : '#icon-moon');
+      const search = $('[data-global-search]');
+      if (search) search.placeholder = stats ? 'Rechercher dans Shopway' : 'Search products, orders and customers';
       const desk = localCreator && ['overview', 'today'].includes(app.page);
       if (desk) shell.dataset.desk = app.page;
       else delete shell.dataset.desk;
@@ -1461,6 +1473,15 @@
     try { return new URL(value, location.origin).href; } catch { return `${location.origin}/store.html`; }
   }
 
+  function selectDesign(design) {
+    if (!DASHBOARD_DESIGNS.has(design)) return;
+    app.dashboardDesign = design;
+    localStorage.setItem(DASHBOARD_DESIGN_KEY, design);
+    $('[data-dashboard-design-menu]')?.setAttribute('hidden', '');
+    $('[data-action="dashboard-design-menu"]')?.setAttribute('aria-expanded', 'false');
+    return navigate('dashboard', true);
+  }
+
   async function handleAction(buttonNode) {
     const action = buttonNode.dataset.action;
     const id = buttonNode.dataset.id;
@@ -1472,7 +1493,7 @@
     if (action === 'toggle-theme') {
       const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
       document.documentElement.dataset.theme = theme;
-      localStorage.setItem(THEME_KEY, theme);
+      localStorage.setItem($('.ws-app')?.hasAttribute('data-statistics') ? STATS_THEME_KEY : THEME_KEY, theme);
       $('.ws-theme-icon use')?.setAttribute('href', theme === 'dark' ? '#icon-sun' : '#icon-moon');
       return;
     }
@@ -1520,13 +1541,7 @@
       return;
     }
     if (action === 'dashboard-design-select') {
-      const design = buttonNode.dataset.design;
-      if (!DASHBOARD_DESIGNS.has(design)) return;
-      app.dashboardDesign = design;
-      localStorage.setItem(DASHBOARD_DESIGN_KEY, design);
-      $('[data-dashboard-design-menu]')?.setAttribute('hidden', '');
-      $('[data-action="dashboard-design-menu"]')?.setAttribute('aria-expanded', 'false');
-      return navigate('dashboard', true);
+      return selectDesign(buttonNode.dataset.design);
     }
     if (action === 'usage-chart-menu') {
       const menu = $('[data-usage-chart-menu]');
@@ -1909,7 +1924,7 @@
     if (!existing || $('.ws-app')) return;
     app.page = currentPage();
     const savedDesign = localStorage.getItem(DASHBOARD_DESIGN_KEY);
-    app.dashboardDesign = DASHBOARD_DESIGNS.has(savedDesign) ? savedDesign : 'clean';
+    app.dashboardDesign = DASHBOARD_DESIGNS.has(savedDesign) ? savedDesign : 'statistics';
     try {
       const savedSettings = JSON.parse(localStorage.getItem(REWARDS_SETTINGS_KEY) || '{}');
       app.rewardsSettings = { ...app.rewardsSettings, ...savedSettings, accent: REWARDS_ACCENTS.has(savedSettings.accent) ? savedSettings.accent : app.rewardsSettings.accent };

@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { statistics } from './statistics.mjs';
 import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, dirname, join, resolve, sep } from 'node:path';
@@ -1971,6 +1972,18 @@ async function handleApi(req, res, url) {
   if (pathname === '/api/admin/diagnostics') {
     if (!methodAllowed(req, res, ['GET'])) return;
     sendJson(res, 200, demoDiagnostics());
+    return;
+  }
+
+  if (pathname === '/api/dashboard/statistics') {
+    if (!methodAllowed(req, res, ['GET'])) return;
+    const params = new URL(url);
+    params.searchParams.set('range', 'custom');
+    const range = parseRange(params);
+    if (range.end > isoDate(new Date()) || range.start < '2000-01-01') throw new HttpError(422, 'INVALID_RANGE', 'Sélectionne des dates entre 2000 et aujourd’hui (UTC).');
+    const result = statistics(db,range,params.searchParams.get('product') || '');
+    if (!result) throw new HttpError(422,'INVALID_PRODUCT','Produit de démonstration introuvable.');
+    sendJson(res,200,result);
     return;
   }
 

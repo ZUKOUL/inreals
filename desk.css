@@ -36,7 +36,7 @@
 [data-sidebar] .ws-side-search {margin:14px 8px 26px;background:var(--ws-selected);border:none;min-height:36px;border-radius:9px}
 [data-sidebar] .ws-nav {padding-inline:7px;gap:3px}
 [data-sidebar] .ws-nav::before,[data-sidebar] .ws-sidebar-foot,[data-sidebar] .ws-nav-item[hidden] {display:none}
-[data-sidebar] .ws-nav-item {min-height:38px;letter-spacing:-.02em;color:var(--ws-default);font-size:15px;font-weight:400;flex-shrink:0}
+[data-sidebar] .ws-nav-item {min-height:38px;letter-spacing:-.02em;color:var(--ws-default);font-size:15px;font-weight:400;flex-shrink:0;transition-property:background}
 [data-sidebar] .ws-nav-item small {margin-left:auto;font-size:13px}
 [data-sidebar] .ws-nav-item.is-active {background:var(--ws-surface);border-color:var(--desk-line);box-shadow:0 1px 2px #1818180e;font-weight:400}
 [data-sidebar] .ws-nav-item.is-active .ws-icon {color:inherit}
