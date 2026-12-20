@@ -1,0 +1,33 @@
+{
+  "goals": ["Acquisition", "Fidélisation", "Expertise", "Identification", "Confiance", "Conversion"],
+  "techniques": [
+    "Face caméra", "Voix off", "Vlog cinématique", "Vlog spontané", "Journée", "POV",
+    "Texte à l’écran", "Audio tendance", "Réaction", "Capture d’écran", "Fond vert",
+    "Écran divisé", "Avant-après", "Lipsync", "Tutoriel", "Animation", "Motion design",
+    "Diaporama", "Podcast", "UGC", "Récit muet", "Sketch"
+  ],
+  "profiles": {"lio": "Jahseh", "chanel": "Chanel", "both": "Les deux"},
+  "categories": [
+    ["tapine", "Tapine", "Acquisition"],
+    ["build", "Build", "Fidélisation"],
+    ["story", "Storytelling", "Identification"],
+    ["lifestyle", "Lifestyle", "Identification"],
+    ["education", "Éducatif", "Expertise"],
+    ["clips", "Clips", "Acquisition", "lio"],
+    ["wow", "Wow", "Acquisition", "lio"],
+    ["opportunity", "Opportunité", "Expertise", "chanel"],
+    ["faceless", "Faceless", "Confiance", "chanel"],
+    ["challenge", "Challenge", "Fidélisation"],
+    ["analysis", "Analyse", "Expertise", "lio"],
+    ["opinion", "Opinion", "Identification", "lio"],
+    ["relatable", "Relatable", "Identification"],
+    ["facetime", "FaceTime", "Confiance", "chanel"],
+    ["inspiration", "Inspiration", "Identification", "chanel"],
+    ["proof", "Preuve", "Confiance"],
+    ["backstage", "Coulisses", "Confiance", "lio"],
+    ["objections", "Objections", "Confiance", "chanel"],
+    ["conversion", "Conversion", "Conversion"],
+    ["ads", "Ads", "Acquisition"],
+    ["inbox", "À trier", ""]
+  ]
+}

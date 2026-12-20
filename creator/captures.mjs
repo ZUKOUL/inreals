@@ -5,25 +5,11 @@ import { editorial } from './editorial.mjs';
 import { addSource, social } from './library.mjs';
 import { board } from './board.mjs';
 
-const defaults = [
-  ['lio_journal', 'Jahseh · Journal', 'lio', 'TikTok 1, Instagram 1', 'Fidélisation', 'Facecam'],
-  ['lio_clip', 'Jahseh · Clip sans visage', 'lio', 'TikTok 2, Instagram 2', 'Découverte', 'Texte sur B-roll'],
-  ['lio_edit', 'Jahseh · Montage', 'lio', 'TikTok 3', 'Découverte', 'Montage'],
-  ['lio_demo', 'Jahseh · Démo', 'lio', 'Instagram 1', 'Expertise', 'Capture écran'],
-  ['chanel_journal', 'Chanel · Une heure après le travail', 'chanel', 'TikTok', 'Fidélisation', 'Journal'],
-  ['chanel_pov', 'Chanel · Situation vécue', 'chanel', 'TikTok', 'Proximité', 'Facecam'],
-  ['chanel_demo', 'Chanel · Tuto sans visage', 'chanel', 'Instagram', 'Expertise', 'Voix off'],
-  ['chanel_offer', 'Chanel · Vente ou objection', 'chanel', 'Instagram', 'Conversion', ''],
-  ['both_format', 'Les deux · Structure à adapter', 'both', '', '', ''],
-  ['both_ad', 'Les deux · Offre à étudier', 'both', '', 'Conversion', ''],
-  ['both_inbox', 'Les deux · À trier', 'both', '', '', ''],
-  ['ad_review', 'Publicité · Offre à étudier', 'self', '', 'Conversion', ''],
-  ['inbox', 'À trier', 'self', '', '', ''],
-].map(([code, label, avatar, account, goal, format]) => ({ code, label, avatar, account, goal, format }));
-const goals = ['', 'Découverte', 'Fidélisation', 'Expertise', 'Proximité', 'Preuve', 'Conversion'];
+import { defaults, goals, oldGoals, techniques } from './capture-catalog.mjs';
+
 const text = (n) => z.string().trim().max(n);
 const code = z.enum(defaults.map((p) => p.code));
-const detail = { account: text(100), goal: z.enum(goals), format: text(80) };
+const detail = { account: text(100), goal: z.enum([...goals, ...oldGoals]), format: text(80) };
 const stamp = z.string().length(64);
 const input = z.discriminatedUnion('action', [
   z.strictObject({
@@ -73,7 +59,7 @@ export function capturesState(db) {
     .all()
     .map((row) => ({ ...row, entries: byID.get(row.id) || [] }))
     .sort((a, b) => b.entries[0].captured.localeCompare(a.entries[0].captured));
-  return { presets: presets(db), goals, cards };
+  return { presets: presets(db), goals, techniques, cards };
 }
 // Earlier shortcuts keep working. Hash the original journal line unchanged.
 function findPreset(all, label) {
@@ -125,7 +111,7 @@ function write(db, all, link, label, date, key, inbox = false) {
     p.account,
     p.goal,
     p.format,
-    ['both_ad', 'ad_review'].includes(p.code) ? 'inspiration' : 'unknown',
+    p.ad || ['both_ad', 'ad_review'].includes(p.code) ? 'inspiration' : 'unknown',
   );
   return { duplicate: !!old, id: identifier, label: p.label, state: 'saved' };
 }
@@ -212,6 +198,13 @@ function transfer(db, d, all, entry) {
     const channel = db
       .prepare('SELECT id FROM channels WHERE avatar=? AND name=?')
       .get(d.avatar, entry.account);
+    const inferred = db
+      .prepare(
+        `SELECT json_extract(b.analysis,'$.format') AS format
+        FROM capture_links l JOIN board_cards b ON b.id=l.board AND b.avatar=l.avatar
+        WHERE l.stamp=? AND l.avatar=?`,
+      )
+      .get(d.stamp, d.avatar)?.format;
     const result = editorial(db, {
       avatar: d.avatar,
       action: 'save',
@@ -220,7 +213,7 @@ function transfer(db, d, all, entry) {
       fields: {
         source: card.url,
         goal: entry.goal,
-        format: entry.format,
+        format: entry.format || (inferred && inferred !== 'À vérifier' ? inferred : ''),
         adaptation: entry.notes,
       },
     });

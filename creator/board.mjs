@@ -3,6 +3,7 @@ import { check, id, now } from './db.mjs';
 import { avatar, addSource, social } from './library.mjs';
 import { thumbnail } from './tracking.mjs';
 import { editorial } from './editorial.mjs';
+import { categoryLabel } from './capture-catalog.mjs';
 
 const key = z.uuid();
 const text = (n) => z.string().trim().max(n);
@@ -106,8 +107,9 @@ export function boardDetail(db, identifier) {
   const production = b.source && db.prepare('SELECT result FROM productions WHERE source=?').get(b.source);
   const p = JSON.parse(production?.result || '{}');
   const analysis = JSON.parse(b.analysis);
-  const capture = db.prepare(`SELECT c.url,e.goal,e.format,e.notes FROM capture_links l
+  const capture = db.prepare(`SELECT c.url,e.goal,e.format,e.notes,e.preset,p.label FROM capture_links l
     JOIN capture_entries e ON e.stamp=l.stamp JOIN captures c ON c.id=e.capture
+    LEFT JOIN capture_presets p ON p.code=e.preset
     WHERE l.board=? AND l.avatar=? ORDER BY e.captured DESC LIMIT 1`).get(identifier,b.avatar);
   const detail = JSON.parse(b.details || '{}');
   return {
@@ -118,10 +120,10 @@ export function boardDetail(db, identifier) {
     transcript: b.transcript || analysis.transcript || '',
     translation: analysis.translation || p.translation || '',
     scripts: p.scripts || [],
-    format: analysis.format || p.format || detail.format || '',
+    format: capture?.format || analysis.format || p.format || detail.format || '',
     video: analysis.video || p.video,
     capture:capture?.url,
-    context: [detail.hook, detail.notes, detail.cta, detail.review, capture?.goal, capture?.format, capture?.notes].filter(Boolean).join('\n'),
+    context: [detail.hook, detail.notes, detail.cta, detail.review, capture?.label || categoryLabel(capture?.preset), capture?.goal, capture?.format, capture?.notes].filter(Boolean).join('\n'),
     answers: db.prepare('SELECT * FROM board_answers WHERE card=? ORDER BY rowid DESC').all(identifier),
   };
 }

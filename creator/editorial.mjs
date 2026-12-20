@@ -7,7 +7,10 @@ import { changeDetail } from './desk.mjs';
 import { importLeads, thumbnail, url } from './tracking.mjs';
 
 const seedFile = new URL('./editorial-seed.json', import.meta.url);
-const goals = ['Découverte', 'Fidélisation', 'Expertise', 'Proximité', 'Preuve', 'Conversion'];
+const goals = [
+  'Découverte', 'Fidélisation', 'Expertise', 'Proximité', 'Preuve', 'Conversion',
+  'Acquisition', 'Identification', 'Confiance',
+];
 const text = (max = 160) => z.string().trim().max(max);
 const key = text(64).min(1);
 const title = text().min(1);

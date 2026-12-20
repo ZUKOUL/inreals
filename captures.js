@@ -39,10 +39,11 @@ window.shopwayCaptures = function ({
   const command = (name, title, image = '', primary = false, key = '', who = '') =>
     `<button type="button" class="ws-button ws-button--${primary ? 'primary' : 'secondary'}" data-cp="${name}" data-id="${esc(key)}" data-who="${who}">${image ? icon(image) : ''}${esc(title)}</button>`;
   const select = (title, name, value, options) => formField(title, name, { type: 'select', value, options });
-  function formatChoices(who, original = false) {
+  const shortLabel = (label) => label.replace(/^(Jahseh|Chanel|Les deux) · /, '');
+  function categoryChoices(who, original = false, current = '') {
     return data()
-      .presets.filter((p) => p.avatar === who)
-      .map((p) => [p.code, (original ? p.original : p.label).replace(/^(Jahseh|Chanel|Les deux) · /, '')]);
+      .presets.filter((p) => p.avatar === who && (!p.legacy || p.code === current))
+      .map((p) => [p.code, shortLabel(original ? p.original : p.label)]);
   }
   function classification(code, settings = false) {
     const who = preset(code).avatar;
@@ -52,14 +53,17 @@ window.shopwayCaptures = function ({
         'profile',
         who,
         Object.entries(profiles).filter(([id]) => settings || id !== 'self' || who === 'self'),
-      ) + select('Format', settings ? 'code' : 'preset', code, formatChoices(who, settings))
+      ) + select('Catégorie', settings ? 'code' : 'preset', code, categoryChoices(who, settings, code))
     );
   }
   function bindProfile(form, settings = false) {
     const choice = form.elements[settings ? 'code' : 'preset'];
+    const initial = choice.value;
     form.elements.profile.onchange = () => {
       choice.replaceChildren(
-        ...formatChoices(form.elements.profile.value, settings).map(([v, label]) => new Option(label, v)),
+        ...categoryChoices(form.elements.profile.value, settings, initial).map(
+          ([v, label]) => new Option(label, v),
+        ),
       );
       choice.dispatchEvent(new Event('change'));
     };
@@ -191,7 +195,7 @@ window.shopwayCaptures = function ({
         <div class="cr-actions">${command('settings', 'Réglages', 'settings')}${command('file', 'Importer', 'upload')}${command('new', 'Ajouter', 'plus', true)}</div></header>
       <input type="file" data-journal accept="text/plain,.txt" hidden>
       <div class="cp-bar" data-filters></div><div class="cp-list" data-list></div>
-      <details class="cp-guide"><summary>Partager depuis TikTok</summary><p>Dans TikTok, touche Partager, puis Plus si besoin. Choisis Shopway, puis Jahseh, Chanel ou Les deux. Sélectionne ensuite le format. Le raccourci ajoute le lien au fichier Shopway.txt dans iCloud Drive → Raccourcis.</p>
+      <details class="cp-guide"><summary>Partager depuis TikTok</summary><p>Dans TikTok, touche Partager, puis Plus si besoin. Choisis Shopway, puis Jahseh, Chanel ou Les deux. Choisis une catégorie, ou À trier si tu hésites. Le raccourci ajoute le lien au fichier Shopway.txt dans iCloud Drive → Raccourcis.</p>
       <p>Sur le Mac, ouvre Captures Shopway.command pour synchroniser ce journal. Sur iPhone, touche Importer et choisis le fichier dans l’app Fichiers. Chaque navigateur garde son propre coffre.</p>
       <p>Sur le Mac, la synchronisation tente de récupérer les MP4 des liens partagés. Si une vidéo est inaccessible, joins un MP4 autorisé (48 Mo, 3 minutes maximum) ou ajoute la transcription dans Modifier. L’analyse locale démarre automatiquement pour les nouveaux MP4 synchronisés. Pour la relancer, ouvre Tableau IA puis Analyser.</p></details>
     </section>`;
@@ -203,6 +207,25 @@ window.shopwayCaptures = function ({
       : e.transcript
         ? 'text'
         : card.state);
+  function techniques(e) {
+    if (e.format)
+      return e.format
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    return [
+      ...new Set(
+        e.links
+          .map(
+            (link) =>
+              state().board.find((b) => b.id === link.board && b.avatar === link.avatar && b.analysed)
+                ?.format,
+          )
+          .filter((name) => name && name !== 'À vérifier'),
+      ),
+    ];
+  }
+  const category = (e) => shortLabel(preset(e.preset).label);
   const has = (card, e) => {
     const who = preset(e.preset).avatar;
     return Object.entries(filters).every(
@@ -210,24 +233,35 @@ window.shopwayCaptures = function ({
         !v ||
         (k === 'avatar'
           ? who === v || (who === 'both' && ['lio', 'chanel'].includes(v))
-          : k === 'state'
-            ? status(card, e) === v
-            : e[k] === v),
+          : k === 'category'
+            ? category(e) === v
+            : k === 'format'
+              ? techniques(e).includes(v)
+              : k === 'state'
+                ? status(card, e) === v
+                : e[k] === v),
     );
   };
   function render() {
     const node = root();
     if (!node) return;
     const { cards, goals } = data();
-    const distinct = (k) =>
-      [...new Set(cards.flatMap((c) => c.entries.map((e) => e[k])).filter(Boolean))]
-        .sort()
+    const distinct = (read) =>
+      [...new Set(cards.flatMap((c) => c.entries.flatMap(read)).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'fr'))
         .map((v) => [v, v]);
     const sets = [
       ['avatar', 'Profils', Object.entries(profiles)],
-      ['account', 'Comptes', distinct('account')],
-      ['goal', 'Objectifs', goals.filter(Boolean).map((g) => [g, g])],
-      ['format', 'Formats', distinct('format')],
+      ['category', 'Catégories', distinct(category)],
+      ['account', 'Comptes', distinct((e) => e.account)],
+      [
+        'goal',
+        'Objectifs',
+        [...new Set([...goals, ...cards.flatMap((c) => c.entries.map((e) => e.goal))])]
+          .filter(Boolean)
+          .map((g) => [g, g]),
+      ],
+      ['format', 'Réalisation', distinct(techniques)],
       ['kind', 'Diffusion', Object.entries(kinds)],
       ['state', 'États', Object.entries(states)],
     ];
@@ -261,7 +295,7 @@ window.shopwayCaptures = function ({
     node.querySelector('[data-list]').innerHTML = shown.length
       ? shown.map(cardHTML).join('')
       : `<div class="cp-empty">${icon(cards.length ? 'search' : 'folder')}<h3>${cards.length ? 'Aucun résultat' : 'Garde tes inspirations TikTok'}</h3>
-    ${cards.length ? command('clear', 'Effacer les filtres') : '<p>Depuis le menu Partager de TikTok, choisis Shopway, puis le personnage et le format.</p>' + command('file', 'Choisir Shopway.txt', 'upload')}</div>`;
+    ${cards.length ? command('clear', 'Effacer les filtres') : '<p>Depuis le menu Partager de TikTok, choisis Shopway, puis le personnage et la catégorie.</p>' + command('file', 'Choisir Shopway.txt', 'upload')}</div>`;
     node.querySelectorAll('img').forEach((img) => (img.onerror = () => img.remove()));
   }
   function cardHTML(card) {
@@ -277,7 +311,12 @@ window.shopwayCaptures = function ({
   function entryHTML(e) {
     const p = preset(e.preset);
     const targets = p.avatar === 'both' ? ['lio', 'chanel'] : [p.avatar];
-    const detail = [e.account, e.goal, e.format, e.kind !== 'unknown' && kinds[e.kind]]
+    const detail = [
+      e.account,
+      e.goal,
+      e.format || (techniques(e).length ? 'IA · ' + techniques(e).join(', ') : ''),
+      e.kind !== 'unknown' && kinds[e.kind],
+    ]
       .filter(Boolean)
       .join(' · ');
     return `<div class="cp-entry">
@@ -298,8 +337,8 @@ window.shopwayCaptures = function ({
       'Objectif',
       'goal',
       p.goal,
-      data().goals.map((v) => [v, v || 'À préciser']),
-    )}</div>${formField('Format de tournage', 'format', { value: p.format, placeholder: 'Facecam, voix off, capture écran…' })}`;
+      [...new Set([...data().goals, p.goal])].map((v) => [v, v || 'À préciser']),
+    )}</div>${formField('Réalisation', 'format', { value: p.format, placeholder: 'Voix off, capture d’écran…' })}<datalist id="cp-techniques">${(data().techniques || []).map((s) => '<option value="' + esc(s) + '"></option>').join('')}</datalist>`;
   }
   function modal(title, content, submit, handler) {
     showModal(
@@ -308,6 +347,7 @@ window.shopwayCaptures = function ({
       'Captures iPhone',
     );
     const form = document.querySelector('.cp-form');
+    form.elements.format?.setAttribute('list', 'cp-techniques');
     form.onsubmit = async (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -330,7 +370,7 @@ window.shopwayCaptures = function ({
     return form;
   }
   function settings() {
-    const p = preset('lio_journal');
+    const p = preset('lio_tapine') || preset('lio_journal');
     const frm = modal(
       'Classements et synchronisation',
       `<label><input type="checkbox" name="sync" ${localStorage.getItem(syncKey) ? 'checked' : ''}> Lire le journal du Mac à l’ouverture de Captures</label>
@@ -381,13 +421,20 @@ window.shopwayCaptures = function ({
       (v) => post({ action: 'edit', stamp: entry.stamp, ...v }),
     );
     bindProfile(form);
-    let previous = entry;
+    let previous = preset(entry.preset);
+    const manual = new Set();
+    for (const name of ['account', 'goal', 'format']) {
+      const field = form.elements[name];
+      if (field.value !== previous[name]) manual.add(name);
+      field.oninput = () => manual.add(name);
+    }
     form.elements.preset.onchange = () => {
       const item = preset(form.elements.preset.value);
       for (const name of ['account', 'goal', 'format'])
-        if (form.elements[name].value === previous[name]) form.elements[name].value = item[name];
+        if (!manual.has(name) && form.elements[name].value === previous[name])
+          form.elements[name].value = item[name];
       previous = item;
-      if (['both_ad', 'ad_review'].includes(item.code) && form.elements.kind.value === 'unknown')
+      if ((item.ad || ['both_ad', 'ad_review'].includes(item.code)) && form.elements.kind.value === 'unknown')
         form.elements.kind.value = 'inspiration';
     };
   }
