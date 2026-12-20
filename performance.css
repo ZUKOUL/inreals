@@ -1044,7 +1044,7 @@
 }
 .lp-comparison {
   --lp-income: #00baf7;
-  --lp-cost: #e7a12a;
+  --lp-clients: #e7a12a;
   --series: var(--lp-income);
   --lp-glow: #287fff;
 }
@@ -1061,18 +1061,18 @@
   opacity: 0.32;
   pointer-events: none;
 }
-.lp-comparison .lp-dots[href='#lp-cost-area'] {
+.lp-comparison .lp-dots[href='#lp-clients-area'] {
   opacity: 0.58;
 }
 [data-theme='dark'] .lp-comparison {
   --lp-income: #29caff;
-  --lp-cost: #ffba44;
+  --lp-clients: #ffba44;
 }
 .lp-comparison .lp-chart .lp-income {
   color: var(--lp-income);
 }
-.lp-comparison .lp-chart .lp-cost {
-  color: var(--lp-cost);
+.lp-comparison .lp-chart .lp-clients {
+  color: var(--lp-clients);
 }
 .lp-comparison .lp-legend i {
   border-radius: 50%;
@@ -1081,11 +1081,14 @@
   color: var(--lp-muted);
 }
 .lp-comparison .lp-legend button + button i {
-  background: var(--lp-cost);
+  background: var(--lp-clients);
 }
 .lp-comparison .lp-chart text {
   color: var(--lp-muted);
   font-size: calc(11.9 * var(--u));
+}
+.lp-comparison .lp-chart .lp-client-tick {
+  fill: color-mix(in srgb, var(--lp-clients) 64%, var(--lp-ink));
 }
 .lp-comparison .lp-marker,
 .lp-comparison .lp-tip i {
@@ -1094,7 +1097,7 @@
 }
 .lp-comparison .lp-tip [data-index='1'],
 .lp-comparison .lp-marker[data-index='1'] {
-  --line: var(--lp-cost);
+  --line: var(--lp-clients);
 }
 .lp-comparison .lp-tip {
   padding: calc(9 * var(--u)) calc(11 * var(--u));

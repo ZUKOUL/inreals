@@ -1,5 +1,12 @@
 'use strict';
-window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, searchMenu, icon: symbol }) {
+window.shopwayPerformance = function ({
+  request,
+  esc,
+  setContent,
+  selectDesign,
+  searchMenu,
+  icon: symbol,
+}) {
   const icon = (name) => symbol(name, 'lp-icon');
   const day = 86400000,
     iso = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -313,7 +320,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
       ? range.start.slice(0, 4)
       : range.start.slice(2, 4) + '–' + range.end.slice(2, 4);
   const series = {
-    comparison: ['Revenus', 'Dépenses'],
+    comparison: ['Revenus', 'Clients'],
     flow: ['Entrées', 'Sorties'],
     trend: ['Ventes brutes (€)'],
   };
@@ -443,23 +450,26 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
     const rows = current.points
       .map(
         (p) =>
-          `<tr><th scope="row">${daily ? `<button data-lp="period" data-key="custom" data-date="${esc(p.label)}">${dateLabel(p.label)}</button>` : pointLabel({ start: p.label }, 'hour')}</th><td>${exact(p.gross)}</td><td>${exact(p.expense)}</td><td>${exact(p.profit)}</td></tr>`
+          `<tr><th scope="row">${daily ? `<button data-lp="period" data-key="custom" data-date="${esc(p.label)}">${dateLabel(p.label)}</button>` : pointLabel({ start: p.label }, 'hour')}</th><td>${exact(p.gross)}</td><td>${num.format(p.customers)}</td></tr>`
       )
       .join('');
     open(
       daily ? 'Détail par jour' : 'Détail par heure',
       `<p>${rangeLabel(range)} · UTC${daily ? ' · Clique sur une date pour voir les heures.' : ''}</p>
-    <div class="lp-table" tabindex="0"><table><thead><tr><th>${daily ? 'Jour' : 'Heure'}</th><th>Revenus</th><th>Dépenses</th><th>Net</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ${row('Clients uniques sur la période', num.format(current.totals.customers))}
+    <p>Dans le tableau, un client compte une seule fois par ${daily ? 'jour' : 'heure'}, même pour plusieurs commandes.</p>
+    <div class="lp-table" tabindex="0"><table><thead><tr><th>${daily ? 'Jour' : 'Heure'}</th><th>Revenus</th><th>Clients</th></tr></thead><tbody>${rows}</tbody></table></div>`
     );
   }
   // Sample the seven-day moving average for long periods. Short ranges retain every day or hour.
   function earnings(data) {
-    if (duration(range) <= 70) return buckets(data, units()[0]);
+    if (duration(range) <= 70)
+      return data.points.map(({ label, gross, customers }) => ({ start: label, gross, customers }));
     const samples = [];
     for (let i = data.points.length - 1; i >= 6; i -= 4) {
       const sample = data.points.slice(i - 6, i + 1);
       const mean = (key) => sample.reduce((sum, p) => sum + p[key], 0) / sample.length;
-      samples.unshift({ start: data.points[i].label, gross: mean('gross'), expense: mean('expense') });
+      samples.unshift({ start: data.points[i].label, gross: mean('gross'), customers: mean('customers') });
     }
     return samples;
   }
@@ -476,10 +486,10 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
         : key === 'comparison'
           ? periodControls()
           : selector(key, 'Intervalle · ' + title, options, flowUnit);
-    return `<article class="lp-box lp-${key}"><header><div><h2>${title}${key === 'comparison' ? `<button data-lp="report" title="Voir le tableau" aria-label="Voir le tableau des revenus et dépenses">${icon('table')}</button>` : ''}</h2>
+    return `<article class="lp-box lp-${key}"><header><div><h2>${title}${key === 'comparison' ? `<button data-lp="report" title="Voir le tableau" aria-label="Voir le tableau des revenus et des clients">${icon('table')}</button>` : ''}</h2>
       <div class="lp-legend">${key === 'flow' ? '<span>Flux en euros</span>' : key === 'comparison' && duration(range) > 70 ? '<span>Moy. sur 7 jours</span>' : ''}${series[key].map((name, i) => (key === 'trend' ? `<span><i></i>${duration(range) > 70 ? 'Ventes sur 28 jours glissants (€)' : name}</span>` : `<button aria-pressed="true" data-lp="series" data-series="${key}-${i}"><i></i>${name}</button>`)).join('')}</div></div>
       ${control}</header>
-      <div class="lp-chart" data-plot="${key}" tabindex="0" role="group" aria-label="${title}. Utilise les flèches pour lire les valeurs."></div></article>`;
+      <div class="lp-chart" data-plot="${key}" tabindex="0" role="group" aria-label="${title}. ${key === 'comparison' ? 'Revenus en euros à gauche, nombre de clients à droite. ' : ''}Utilise les flèches pour lire les valeurs."></div></article>`;
   }
   function render() {
     const selected = current.products.find((p) => p.id === product);
@@ -589,25 +599,37 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
       const xs = points.map((p, i) => i);
       const labels = series[key];
       const values = [points.map((p) => p.gross / 100)];
-      if (!trend) values.push(points.map((p) => ((flow ? -1 : 1) * p.expense) / 100));
+      if (compare) values.push(points.map((p) => p.customers));
+      if (flow) values.push(points.map((p) => -p.expense / 100));
       const valid = values.filter((_, i) => active(i)).flat();
-      const ticks = scale(valid, key);
+      // Share grid lines, not units. Keep each scale stable when the other series is hidden.
+      const ticks = scale(compare ? values[0] : valid, key);
+      const showLeft = !compare || active(0);
+      const showRight = compare && active(1);
+      const customerStep = showRight ? Math.ceil(axisStep(Math.max(1, ...values[1]) / 5)) : 1;
+      const customerMax = customerStep * (ticks.length - 1);
       const tick = (v) => compact(v) + (flow ? '' : ' €');
       const textSize = parseFloat(getComputedStyle(node).fontSize);
-      const left = Math.max(
-        compare ? 30 : 37,
-        Math.max(...ticks.map((t) => tick(t).replaceAll(' ', '').length)) * textSize * 0.54 + 10
-      );
-      const right = width - 5,
+      const left = showLeft
+        ? Math.max(
+            compare ? 30 : 37,
+            Math.max(...ticks.map((t) => tick(t).replaceAll(' ', '').length)) * textSize * 0.54 + 10
+          )
+        : 8;
+      const right = width - (showRight ? 10 + num.format(customerMax).length * textSize * 0.65 : 5),
         top = 9,
         bottom = height - 22;
       const span = right - left;
       const step = span / Math.max(1, flow ? length : length - 1);
       const x = (i) => (length === 1 ? left + span / 2 : left + step * (flow ? i + 0.5 : i));
       const y = (v) => bottom - ((v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (bottom - top);
+      const customerY = (v) => bottom - (v / customerMax) * (bottom - top);
       const labelsCount = Math.min(
         length,
-        Math.max(2, Math.floor(span / (unit === 'hour' ? 36 : duration(range) < 125 ? 65 : 50)))
+        Math.max(
+          2,
+          Math.floor(span / (unit === 'hour' ? 36 : duration(range) < 125 ? 65 : compare ? 46 : 50))
+        )
       );
       const manyMonths = unit !== 'hour' && duration(range) >= 125;
       let ticksX;
@@ -638,12 +660,16 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
             : shortDate.format(date);
       };
       let content = `<defs>
-          ${compare ? earningsPaint('lp-income', 0.13) + earningsPaint('lp-cost', 0.21) : ''}
+          ${compare ? earningsPaint('lp-income', 0.13) + earningsPaint('lp-clients', 0.21) : ''}
           ${flow ? ['in', 'out'].map((name, i) => `<linearGradient id="lp-${name}" x1="0" x2="0" y1="${i}" y2="${1 - i}"><stop stop-color="var(--lp-${name})"/><stop offset="1" stop-color="var(--lp-${name}-pale)"/></linearGradient>`).join('') : ''}
         </defs>`;
       content += ticks
         .map(
-          (v) => `<text x="${left - 8}" y="${y(v)}" text-anchor="end" dy=".33em">${tick(v)}</text>
+          (
+            v,
+            i
+          ) => `${showLeft ? `<text x="${left - 8}" y="${y(v)}" text-anchor="end" dy=".33em">${tick(v)}</text>` : ''}
+         ${showRight ? `<text class="lp-client-tick" x="${right + 8}" y="${y(v)}" dy=".33em">${num.format(i * customerStep)}</text>` : ''}
          <path d="M${left} ${y(v)} H${right}"/>${compare ? '' : `<circle cx="${left}" cy="${y(v)}" r="2.2"/>`}`
         )
         .join('');
@@ -671,7 +697,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
       } else {
         if (active(0))
           content += lineMarkup(values[0], x, y, bottom, compare ? 'lp-income' : 'lp-blue', compare);
-        if (compare && active(1)) content += lineMarkup(values[1], x, y, bottom, 'lp-cost', true);
+        if (showRight) content += lineMarkup(values[1], x, customerY, bottom, 'lp-clients', true);
       }
       const guide = compare
         ? values
@@ -692,7 +718,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
         paint = null;
         return;
       }
-      const fmt = (v) => dec.format(Math.abs(v)) + ' €';
+      const fmt = (v, j) => (compare && j === 1 ? dec.format(v) : dec.format(Math.abs(v)) + ' €');
       paint = (index) => {
         const i = clip(index, 0, length - 1);
         focusIndex = i;
@@ -702,7 +728,8 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
         if (compare) {
           const heights = [];
           for (const marker of node.querySelectorAll('.lp-marker')) {
-            const cy = y(values[marker.dataset.index][i]);
+            const j = Number(marker.dataset.index);
+            const cy = j === 1 ? customerY(values[j][i]) : y(values[j][i]);
             marker.style.transform = `translate(${cx}px,${cy}px)`;
             heights.push(cy);
           }
@@ -721,7 +748,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
           values
             .map((row, j) =>
               active(j)
-                ? `<div>${compare ? `<i data-index="${j}"></i>` : ''}${trend ? '' : labels[j] + ' '}<b>${fmt(row[i])}</b></div>`
+                ? `<div>${compare ? `<i data-index="${j}"></i>` : ''}${trend ? '' : labels[j] + ' '}<b>${fmt(row[i], j)}</b></div>`
                 : ''
             )
             .join('');
@@ -828,6 +855,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
       'Conversion (%)',
       'Nouveaux clients',
       'Panier moyen (€)',
+      'Clients uniques par intervalle',
     ];
     const rows = current.points.map((p) => [
       p.label,
@@ -839,6 +867,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
       metric(p, 'conversion'),
       p.buyers,
       p.orders ? p.gross / 100 / p.orders : null,
+      p.customers,
     ]);
     const cell = (n) => (typeof n === 'number' ? String(Math.round(n * 100) / 100).replace('.', ',') : n);
     const csv = [header, ...rows].map((r) => r.map(cell).join(';')).join('\r\n');

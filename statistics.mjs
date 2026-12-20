@@ -90,7 +90,7 @@ function sampleSales(date, products, random) {
 function demoSales(db, start, end) {
   return db
     .prepare(
-      `SELECT product_name,product_id,amount_cents,status,source,country,created_at,
+      `SELECT product_name,product_id,amount_cents,status,source,country,created_at,customer_id,
     (SELECT min(first.created_at) FROM orders first WHERE first.customer_id=o.customer_id AND first.is_synthetic=1
       AND first.status IN ('paid','refunded')) AS first_at
     FROM orders o WHERE is_synthetic=1 AND status IN ('paid','refunded') AND created_at BETWEEN ? AND ? ORDER BY created_at`
@@ -134,6 +134,8 @@ export function statistics(db, range, productId = '') {
   let filledDays = 0,
     recorded = 0;
   const daily = range.days > 1;
+  // Distinct buyers are not additive across hours, days or products.
+  const periodCustomers = new Set();
   for (let i = 0; i < range.days; i++) {
     const date = day(Date.parse(range.start) + i * dayMs);
     const random = randomFor(date);
@@ -162,8 +164,14 @@ export function statistics(db, range, productId = '') {
     const current = Array.from({ length: 24 }, (_, h) =>
       empty(date + 'T' + String(h).padStart(2, '0') + ':00:00Z')
     );
+    const intervalCustomers = Array.from({ length: daily ? 1 : 24 }, () => new Set());
     for (const order of selected) {
-      const bucket = current[Number(order.created_at.slice(11, 13))];
+      const hour = Number(order.created_at.slice(11, 13));
+      const bucket = current[hour];
+      if (order.customer_id != null && order.customer_id !== '') {
+        intervalCustomers[daily ? 0 : hour].add(order.customer_id);
+        periodCustomers.add(order.customer_id);
+      }
       bucket.gross += order.amount_cents;
       bucket.orders++;
       if (order.status === 'refunded') {
@@ -212,15 +220,22 @@ export function statistics(db, range, productId = '') {
       point.mrr = mrr;
       add(aggregate, point);
       point.base = members + point.lost;
-      if (!daily) points.push(finish(point));
+      if (!daily) {
+        point.customers = intervalCustomers[h].size;
+        points.push(finish(point));
+      }
     });
     aggregate.base = members + aggregate.lost;
     aggregate.mrr = mrr;
     aggregate.members = members;
-    if (daily) points.push(finish(aggregate));
+    if (daily) {
+      aggregate.customers = intervalCustomers[0].size;
+      points.push(finish(aggregate));
+    }
   }
   const totals = empty('Total');
   for (const point of points) add(totals, point);
+  totals.customers = periodCustomers.size;
   totals.mrr = points.at(-1).mrr;
   totals.members = points.at(-1).members;
   totals.base = points[0].members + totals.lost;
@@ -240,7 +255,11 @@ export function statistics(db, range, productId = '') {
     sourceRevenue,
     countries: grouped(all, (x) => x.country),
     productRevenue: grouped(all, (x) => x.product_name, gross),
-    accounts: grouped(all, (x) => (x.source === 'Affiliate' ? 'Partenaires' : 'Boutique principale'), gross),
+    accounts: grouped(
+      all,
+      (x) => (x.source === 'Affiliate' ? 'Partenaires' : 'Boutique principale'),
+      gross
+    ),
     sources: pairs(['Direct', 'Réseaux sociaux', 'E-mail', 'Recherche'], channels),
     devices: pairs(['Mobile', 'Ordinateur', 'Tablette'], devices),
     pages: pairs([...pages.keys()], [...pages.values()]),
