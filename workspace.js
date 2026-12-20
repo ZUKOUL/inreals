@@ -109,7 +109,7 @@
       let detail = '';
       try {
         const payload = await response.json();
-        detail = payload.message || payload.error || '';
+        detail = payload.message || payload.error?.message || (typeof payload.error === 'string' ? payload.error : '');
       } catch {
         detail = await response.text().catch(() => '');
       }
@@ -1005,7 +1005,7 @@
     const token = ++app.routeToken;
     setContent(pageTitle('Storefront', 'Design, preview and publish your customer-facing store.') + skeleton());
     try {
-      const [storeData, templateData, storeProductsData] = await Promise.all([request('/api/store'), request('/api/templates'), request('/api/store/products')]);
+      const [storeData, templateData, storeProductsData] = await Promise.all([request('/api/store'), request('/api/templates'), request(window.shopwayPrivate ? '/api/products' : '/api/store/products')]);
       if (token !== app.routeToken) return;
       const store = storeData?.store || storeData || {};
       app.cache.store = store || {};
@@ -1019,7 +1019,7 @@
         + `<div class="ws-store-grid"><section class="ws-panel"><header><div><span class="ws-eyebrow">Store editor</span><h2>Brand and sales page</h2></div>${badge(store?.published ? 'Published' : 'Draft')}</header>
           <form class="ws-form" data-form="store">${formField('Store name', 'name', { value: store?.name || '', required: true })}${formField('Headline', 'tagline', { value: store?.tagline || '', required: true })}${formField('Description', 'description', { type: 'textarea', value: store?.description || '' })}<div class="ws-form-row">${formField('Store slug (public URL)', 'slug', { value: store?.slug || '' })}${formField('Accent colour', 'accent', { type: 'color', value: accent })}</div>${formField('Logo URL', 'logoUrl', { type: 'url', value: store?.logoUrl || '' })}${formField('Hero image URL', 'heroImage', { type: 'url', value: heroImage })}<div class="ws-form-actions"><span class="ws-muted">Changes update the preview instantly.</span><button class="ws-button ws-button--primary" type="submit">Save storefront</button></div></form><div class="ws-public-link"><span>Public link</span><code>${esc(new URL(liveUrl).pathname)}</code><button class="ws-button ws-button--ghost" type="button" data-action="copy-store-link">Copy</button></div>
         </section><aside class="ws-preview-column"><div class="ws-preview-label"><span>Live preview</span><small>Desktop storefront</small></div><div class="ws-store-preview" data-store-preview style="--preview-accent:${esc(accent)}"><div class="ws-preview-nav"><b data-preview-name>${esc(store?.name || 'Your store')}</b><span>Products&nbsp;&nbsp; About</span></div><div class="ws-preview-hero">${heroImage ? `<img data-preview-image src="${esc(heroImage)}" alt="">` : '<div class="ws-preview-art"></div>'}<span>Digital products, made simple</span><h3 data-preview-headline>${esc(store?.tagline || 'Everything you need to grow your creative business.')}</h3><p data-preview-description>${esc(store?.description || 'Premium resources, instant delivery and secure checkout.')}</p><i>Explore products</i></div></div><input type="hidden" data-store-url value="${esc(liveUrl)}"></aside></div>
-        <section class="ws-panel ws-store-products-panel"><header><div><span class="ws-eyebrow">Store catalogue</span><h2>Products shown on your public page</h2><p class="ws-panel-subtitle">Add, remove and order products here. Changes become public when you publish updates.</p></div><span class="ws-muted">${integer(app.cache.storeProducts.length)} associated</span></header>${storeProductManager(app.cache.storeProducts)}</section>
+        <section class="ws-panel ws-store-products-panel"><header><div><span class="ws-eyebrow">Store catalogue</span><h2>Products shown on your public page</h2><p class="ws-panel-subtitle">${window.shopwayPrivate ? 'La vitrine de démonstration inclut les produits actifs du catalogue.' : 'Add, remove and order products here. Changes become public when you publish updates.'}</p></div><span class="ws-muted">${integer(window.shopwayPrivate ? app.cache.storeProducts.filter(p=>p.status==='active').length : app.cache.storeProducts.length)} associated</span></header>${storeProductManager(app.cache.storeProducts)}</section>
         <section class="ws-panel"><header><div><span class="ws-eyebrow">Templates</span><h2>Start from a proven layout</h2></div></header>${templateGrid(app.cache.templates)}</section>`);
       bindStorePreview();
     } catch (error) {
@@ -1035,8 +1035,8 @@
   function storeProductManager(products) {
     if (!products.length) return emptyState('No products connected', 'Create a product, then add it to this storefront before publishing.', button('New product', 'new-product', { kind: 'primary', icon: 'plus' }));
     return `<div class="ws-table-wrap"><table class="ws-table"><thead><tr><th>Product</th><th>Price</th><th>Product status</th><th>Public page</th><th class="ws-align-right">Action</th></tr></thead><tbody>${products.map((product) => {
-      const associated = product.inStore !== false;
-      return `<tr><td><div class="ws-product-cell"><span class="ws-product-thumb">${product.thumbnailUrl ? `<img src="${esc(product.thumbnailUrl)}" alt="">` : icon('cube')}</span><span><b>${esc(product.name || 'Untitled product')}</b><small>${esc(product.category || 'Digital product')}</small></span></div></td><td><b>${money(product.price, product.currency || 'EUR')}</b></td><td>${badge(product.status || 'Draft')}</td><td>${associated ? badge(product.featured ? 'Featured' : 'Included', 'success') : badge('Hidden')}</td><td class="ws-align-right">${button(associated ? 'Remove' : 'Add', 'toggle-store-product', { id: product.id, kind: associated ? 'ghost' : 'primary', data: { associated } })}</td></tr>`;
+      const associated = window.shopwayPrivate ? product.status === 'active' : product.inStore !== false;
+      return `<tr><td><div class="ws-product-cell"><span class="ws-product-thumb">${product.thumbnailUrl ? `<img src="${esc(product.thumbnailUrl)}" alt="">` : icon('cube')}</span><span><b>${esc(product.name || 'Untitled product')}</b><small>${esc(product.category || 'Digital product')}</small></span></div></td><td><b>${money(product.price, product.currency || 'EUR')}</b></td><td>${badge(product.status || 'Draft')}</td><td>${associated ? badge(product.featured ? 'Featured' : 'Included', 'success') : badge('Hidden')}</td><td class="ws-align-right">${window.shopwayPrivate ? '<button type="button" class="ws-button ws-button--ghost" data-nav="products">Produits</button>' : button(associated ? 'Remove' : 'Add', 'toggle-store-product', { id: product.id, kind: associated ? 'ghost' : 'primary', data: { associated } })}</td></tr>`;
     }).join('')}</tbody></table></div>`;
   }
 
@@ -1061,7 +1061,7 @@
       if (token !== app.routeToken) return;
       const products = list(data, 'products');
       app.cache.products = products;
-      setContent(pageTitle('Products', 'Create, price and deliver every digital product.', button('New product', 'new-product', { kind: 'primary', icon: 'plus' })) + (products.length ? `<section class="ws-panel ws-table-panel"><header><div><span class="ws-eyebrow">Catalogue</span><h2>${products.length} product${products.length === 1 ? '' : 's'}</h2></div><span class="ws-muted">Digital delivery is automatic after payment.</span></header><div class="ws-table-wrap"><table class="ws-table"><thead><tr><th>Product</th><th>Price</th><th>Status</th><th>Storefront</th><th>Sales</th><th class="ws-align-right">Actions</th></tr></thead><tbody>${products.map((product) => { const associated = product.inStore !== false; return `<tr><td><div class="ws-product-cell"><span class="ws-product-thumb">${product.thumbnailUrl ? `<img src="${esc(product.thumbnailUrl)}" alt="">` : icon('cube')}</span><span><b>${esc(product.name || 'Untitled product')}</b><small>${esc(product.category || 'Digital product')}</small></span></div></td><td><b>${money(product.price, product.currency || 'EUR')}</b></td><td>${badge(product.status || (product.active === false ? 'Draft' : 'Active'))}</td><td>${associated ? badge('Included', 'success') : badge('Hidden')}</td><td>${integer(valueOf(product, ['sales', 'orderCount'], 0))}</td><td class="ws-align-right"><div class="ws-row-actions">${button('Edit', 'edit-product', { id: product.id })}${button(associated ? 'Remove' : 'Add', 'toggle-store-product', { id: product.id, kind: 'ghost', data: { associated } })}${button('Archive', 'delete-product', { id: product.id, kind: 'danger' })}</div></td></tr>`; }).join('')}</tbody></table></div></section>` : emptyState('Create your first product', 'Add a file, course, template, membership or service and start selling.', button('New product', 'new-product', { kind: 'primary' }))));
+      setContent(pageTitle('Products', 'Create, price and deliver every digital product.', button('New product', 'new-product', { kind: 'primary', icon: 'plus' })) + (products.length ? `<section class="ws-panel ws-table-panel"><header><div><span class="ws-eyebrow">Catalogue</span><h2>${products.length} product${products.length === 1 ? '' : 's'}</h2></div><span class="ws-muted">Digital delivery is automatic after payment.</span></header><div class="ws-table-wrap"><table class="ws-table"><thead><tr><th>Product</th><th>Price</th><th>Status</th><th>Storefront</th><th>Sales</th><th class="ws-align-right">Actions</th></tr></thead><tbody>${products.map((product) => { const associated = window.shopwayPrivate ? product.status === 'active' : product.inStore !== false; return `<tr><td><div class="ws-product-cell"><span class="ws-product-thumb">${product.thumbnailUrl ? `<img src="${esc(product.thumbnailUrl)}" alt="">` : icon('cube')}</span><span><b>${esc(product.name || 'Untitled product')}</b><small>${esc(product.category || 'Digital product')}</small></span></div></td><td><b>${money(product.price, product.currency || 'EUR')}</b></td><td>${badge(product.status || (product.active === false ? 'Draft' : 'Active'))}</td><td>${associated ? badge('Included', 'success') : badge('Hidden')}</td><td>${integer(valueOf(product, ['sales', 'orderCount'], 0))}</td><td class="ws-align-right"><div class="ws-row-actions">${button('Edit', 'edit-product', { id: product.id })}${window.shopwayPrivate ? '' : button(associated ? 'Remove' : 'Add', 'toggle-store-product', { id: product.id, kind: 'ghost', data: { associated } })}${button('Archive', 'delete-product', { id: product.id, kind: 'danger' })}</div></td></tr>`; }).join('')}</tbody></table></div></section>` : emptyState('Create your first product', 'Add a file, course, template, membership or service and start selling.', button('New product', 'new-product', { kind: 'primary' }))));
     } catch (error) {
       if (token === app.routeToken) setContent(pageTitle('Products', 'Create, price and deliver every digital product.', button('New product', 'new-product', { kind: 'primary', icon: 'plus' })) + errorState(error));
     }
@@ -1254,7 +1254,7 @@
     try {
       const [data, paymentStatus] = await Promise.all([
         request('/api/integrations'),
-        request('/api/payments/connect/status').catch(() => ({ mode: 'demo', configured: false, connected: false, status: 'not_configured', platformFeePercent: 8 }))
+        window.shopwayPrivate ? { mode: 'demo', configured: false, connected: false, status: 'not_configured', platformFeePercent: 8 } : request('/api/payments/connect/status').catch(() => ({ mode: 'demo', configured: false, connected: false, status: 'not_configured', platformFeePercent: 8 }))
       ]);
       if (token !== app.routeToken) return;
       const integrations = list(data, 'integrations');
@@ -1377,6 +1377,17 @@
     const token = ++app.routeToken;
     setContent(pageTitle('Admin Lab', 'Control and verify the synthetic commerce scenario.') + skeleton(6));
     try {
+      if (window.shopwayPrivate) {
+        const diagnostics = await request('/api/admin/diagnostics');
+        if (token !== app.routeToken) return;
+        const summary = diagnostics.summary;
+        setContent(pageTitle('Données de démo', 'Ces chiffres proviennent du simulateur de boutique.',
+          button('Actualiser', 'refresh-diagnostics', { icon: 'repeat' })) +
+          `<section class="ws-panel ws-diagnostics"><header><div><h2>Vérification des statistiques</h2>
+          <p>${esc(summary.period.start)} – ${esc(summary.period.end)} · ${integer(summary.paidOrders)} commandes payées</p></div>
+          ${badge(diagnostics.status)}</header>${diagnosticCards(diagnostics)}</section>`);
+        return;
+      }
       const [profileResult, diagnosticResult] = await Promise.allSettled([
         request('/api/admin/demo-profile'),
         request('/api/admin/diagnostics')

@@ -37,6 +37,8 @@ window.shopwayPrivate=(()=>{
     return result.data;
   });
   const session=document.querySelector('[data-auth-form]')?null:post({op:'session'});
+  // A 401 can arrive before workspace.js loads. Its boot routine still awaits the original promise.
+  session?.catch(() => {});
   function login(form){
     document.querySelectorAll('.top-mode,.provider-stack,.auth-divider,.mode-copy,.auth-options').forEach(el=>el.remove());
     document.querySelector('[data-auth-title]').textContent='Espace privé';
