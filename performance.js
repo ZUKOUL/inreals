@@ -18,6 +18,7 @@ window.shopwayPerformance = function ({
   const formatter = (options) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', ...options });
   const dateFormat = formatter({ day: 'numeric', month: 'short', year: 'numeric' });
   const shortDate = formatter({ day: 'numeric', month: 'short' });
+  const numericDate = formatter({ day: '2-digit', month: '2-digit', year: '2-digit' });
   const monthFormat = formatter({ month: 'short' });
   const dateLabel = (label) => dateFormat.format(new Date(label));
   const rangeLabel = (range) => dateFormat.formatRange(new Date(range.start), new Date(range.end));
@@ -46,7 +47,15 @@ window.shopwayPerformance = function ({
   };
   const metric = (point, key) =>
     key === 'conversion' ? (point.visitors ? (point.orders * 100) / point.visitors : null) : point[key];
-  const preset = (key) => ({ start: key === 'year' ? first : shift(today, 1 - Number(key)), end: today });
+  function preset(key) {
+    if (key === 'yesterday') return { start: shift(today, -1), end: shift(today, -1) };
+    if (key === 'year') return { start: first, end: today };
+    if (key === 'quarter' || key === 'month') {
+      const offset = key === 'quarter' ? 2 : 0;
+      return { start: iso(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() - offset, 1)), end: today };
+    }
+    return { start: shift(today, 1 - Number(key)), end: today };
+  }
   let range = preset('year'),
     period = 'year',
     product = '',
@@ -96,7 +105,7 @@ window.shopwayPerformance = function ({
     controllers.clear();
   };
   const get = (dates) => request('/api/dashboard/statistics?' + new URLSearchParams({ ...dates, product }));
-  async function load(refocus = false) {
+  async function load(refocus) {
     const token = ++revision;
     current = previous = null;
     header.querySelector('[data-lp=events]').disabled = true;
@@ -106,9 +115,13 @@ window.shopwayPerformance = function ({
     if (!body.querySelector('.lp-chart'))
       body.innerHTML = '<div class="lp-message" role="status">Chargement des performances…</div>';
     try {
-      const data = await Promise.all([get(range), get(priorRange())]);
+      const data =
+        period === 'all'
+          ? [await get({ range: 'all' }), null]
+          : await Promise.all([get(range), get(priorRange())]);
       if (token !== revision) return;
       [current, previous] = data;
+      range = { start: current.range.start, end: current.range.end };
       header.querySelector('[data-lp=events]').disabled = false;
       trendPeriod = 'current';
       flowUnit = defaultUnit();
@@ -121,10 +134,7 @@ window.shopwayPerformance = function ({
       if (token === revision) {
         body.inert = false;
         body.removeAttribute('aria-busy');
-        if (refocus)
-          body
-            .querySelector('.lp-period [aria-pressed=true],.lp-period .lp-active')
-            ?.focus({ preventScroll: true });
+        if (refocus) body.querySelector(refocus)?.focus({ preventScroll: true });
       }
     }
   }
@@ -282,7 +292,7 @@ window.shopwayPerformance = function ({
   function kpi(key) {
     const [label, format] = definitions[key];
     const value = metric(current.totals, key),
-      prior = metric(previous.totals, key);
+      prior = previous && metric(previous.totals, key);
     const delta =
       prior && value !== null ? Math.round(((value - prior) * 1000) / Math.abs(prior)) / 10 : null;
     const note = period === 'year' ? 'sur un an' : 'vs préc.';
@@ -327,16 +337,51 @@ window.shopwayPerformance = function ({
   const periods = {
     year: '12 derniers mois',
     1: 'Aujourd’hui',
+    yesterday: 'Hier',
     7: '7 derniers jours',
     14: '14 derniers jours',
+    28: '4 dernières semaines',
     30: '30 derniers jours',
     90: '90 derniers jours',
+    quarter: '3 derniers mois',
+    all: 'Depuis le début',
+    month: 'Mois en cours',
     custom: 'Dates personnalisées',
   };
+  const shortcuts = ['1', 'yesterday', '7', '28', 'quarter', 'year', 'all', 'month'];
+  function toolbar() {
+    const name = current.products.find((p) => p.id === product)?.name || 'Tous les produits';
+    const label = rangeLabel(range);
+    const compactLabel = numericDate.formatRange(new Date(range.start), new Date(range.end));
+    const choices = shortcuts.includes(period) || period === 'custom' ? shortcuts : [...shortcuts, period];
+    return `<div class="lp-toolbar">
+      <div class="lp-range" data-period="${period}">
+        <button type="button" class="lp-control" data-lp="presets" title="${periods[period]}" aria-haspopup="menu" aria-expanded="false" aria-controls="lp-presets"><span>${periods[period]}</span>${icon('chevron-down')}</button>
+        <div id="lp-presets" role="menu" aria-label="Période" hidden>
+          ${choices.map((key) => `<button role="menuitemradio" aria-checked="${key === period}" tabindex="-1" data-lp="preset" data-key="${key}">${icon('check')}${periods[key]}</button>`).join('')}
+        </div>
+        <button type="button" data-lp="calendar" class="lp-control" aria-label="Choisir les dates · ${label}" title="${label}" aria-haspopup="dialog" aria-controls="lp-dates" aria-expanded="false">${icon('calendar')}<span class="lp-full-date">${label}</span><span class="lp-short-date">${compactLabel}</span></button>
+      </div>
+      <label class="lp-control lp-product" title="${esc(name)}">${icon('cube')}<span>${esc(name)}</span>${icon('chevron-down')}
+        <select name="product" aria-label="Produit"><option value="">Tous les produits</option>
+          ${current.products.map((p) => `<option value="${esc(p.id)}" ${p.id === product ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+        </select>
+      </label>
+    </div>`;
+  }
   function periodControls() {
     const other = period !== '30' && period !== 'year';
     const short =
-      period === 'custom' ? 'Dates' : period === '7' ? 'Semaine' : period === '1' ? 'Jour' : period + ' j';
+      {
+        custom: 'Dates',
+        7: 'Semaine',
+        1: 'Jour',
+        yesterday: 'Hier',
+        28: '4 sem.',
+        quarter: '3 mois',
+        all: 'Tout',
+        month: 'En cours',
+      }[period] || period + ' j';
     return `<div class="lp-period" role="group" aria-label="Période du dashboard">
     ${[
       ['30', 'Mois'],
@@ -350,12 +395,27 @@ window.shopwayPerformance = function ({
     <button data-lp="dates" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="lp-dates" aria-label="Semaine et dates au choix" class="${other ? 'lp-active' : ''}">${other ? short : ''}${icon('chevron-down')}</button>
     <div id="lp-dates" class="lp-picker" role="dialog" aria-label="Sélectionner la période" hidden></div></div>`;
   }
-  function selectPeriod(key, dates = preset(key)) {
+  function selectPeriod(key, dates, focus = '.lp-period [aria-pressed=true],.lp-period .lp-active') {
     period = key;
-    range = dates;
+    if (key !== 'all') range = dates || preset(key);
     dialog.close();
     hidePicker();
-    return load(true);
+    return load(focus);
+  }
+  function hideMenu() {
+    const menu = body.querySelector('#lp-presets');
+    if (!menu || menu.hidden) return;
+    menu.hidden = true;
+    menu.previousElementSibling.setAttribute('aria-expanded', 'false');
+  }
+  function toggleMenu(button) {
+    const menu = button.nextElementSibling;
+    if (!menu.hidden) return hideMenu();
+    hidePicker();
+    menu.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    (menu.querySelector('[aria-checked=true]') || menu.firstElementChild).focus({ preventScroll: true });
+    menu.scrollIntoView({ block: 'nearest' });
   }
   function hidePicker() {
     const picker = body.querySelector('.lp-picker');
@@ -364,9 +424,24 @@ window.shopwayPerformance = function ({
     picker.previousElementSibling.setAttribute('aria-expanded', 'false');
   }
   function outsidePicker(e) {
-    if (!e.target.closest?.('.lp-period')) hidePicker();
+    if (!e.target.closest?.('.lp-period, .lp-range')) hidePicker();
+    if (!e.target.closest?.('#lp-presets,[data-lp=presets]')) hideMenu();
   }
   function escapePicker(e) {
+    const menu = body.querySelector('#lp-presets:not([hidden])');
+    if (menu) {
+      const items = [...menu.children];
+      const index = items.indexOf(e.target);
+      const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 }[e.key];
+      if (e.key === 'Escape' || e.key === 'Tab') {
+        hideMenu();
+        menu.previousElementSibling.focus({ preventScroll: true });
+      } else if (next !== undefined) {
+        e.preventDefault();
+        items[(next + items.length) % items.length].focus();
+      }
+      return;
+    }
     const picker = body.querySelector('.lp-picker:not([hidden])');
     if (e.key === 'Escape' && picker) {
       hidePicker();
@@ -374,8 +449,12 @@ window.shopwayPerformance = function ({
     }
   }
   function togglePicker(button) {
-    const picker = button.nextElementSibling;
-    if (!picker.hidden) return hidePicker();
+    const picker = body.querySelector('.lp-picker');
+    if (!picker.hidden && picker.previousElementSibling === button) return hidePicker();
+    hidePicker();
+    hideMenu();
+    button.after(picker);
+    const inHeader = button.dataset.lp === 'calendar';
     button.setAttribute('aria-expanded', 'true');
     picker.hidden = false;
     let { start, end } = range;
@@ -391,7 +470,8 @@ window.shopwayPerformance = function ({
       const days = new Date(Date.UTC(year, m, 0)).getUTCDate();
       const last = month.slice(0, 7) >= today.slice(0, 7);
       const valid = duration({ start, end }) <= 366;
-      picker.innerHTML = `<div class="lp-quick">${[
+      const inputs = `<div class="lp-dates">${['start', 'end'].map((k, i) => `<label>${i ? 'Fin' : 'Début'}<input type="date" name="${k}" min="2001-01-01" max="${today}" required value="${i ? end : start}"></label>`).join('')}</div>`;
+      const quick = `<div class="lp-quick">${[
         ['1', 'Aujourd’hui'],
         ['7', 'Semaine'],
         ['14', '14 jours'],
@@ -401,7 +481,8 @@ window.shopwayPerformance = function ({
           ([k, label]) =>
             `<button data-lp="period" data-key="${k}" title="${periods[k]}" aria-pressed="${period === k && start === range.start && end === range.end}">${label}</button>`
         )
-        .join('')}</div>
+        .join('')}</div>`;
+      picker.innerHTML = `${inHeader ? inputs : quick}
       <div class="lp-month"><button data-step="-1" aria-label="Mois précédent" ${month <= '2001-01-01' ? 'disabled' : ''}>${icon('chevron-right')}</button>
       <select aria-label="Mois de la sélection" name="month">${Array.from({ length: year === base.getUTCFullYear() ? base.getUTCMonth() + 1 : 12 }, (_, i) => option(i + 1, monthName.format(Date.UTC(year, i, 1)), m === i + 1)).join('')}</select>
       <select aria-label="Année de la sélection" name="year">${Array.from({ length: base.getUTCFullYear() - 2000 }, (_, i) => option(2001 + i, 2001 + i, year === 2001 + i)).join('')}</select>
@@ -433,16 +514,38 @@ window.shopwayPerformance = function ({
       }
       if (target.hasAttribute('data-apply')) {
         if (start === range.start && end === range.end) return hidePicker();
-        selectPeriod('custom', { start, end });
+        selectPeriod('custom', { start, end }, inHeader ? '[data-lp=calendar]' : undefined);
+      }
+    };
+    picker.oninput = (e) => {
+      if (!e.target.matches('input[type=date]')) return;
+      const [from, to] = picker.querySelectorAll('input[type=date]');
+      const days = duration({ start: from.value, end: to.value });
+      const ok = from.validity.valid && to.validity.valid && days >= 1 && days <= 366;
+      picker.querySelector('[data-apply]').disabled = !ok;
+      picker.querySelector('[role=status]').textContent = ok
+        ? rangeLabel({ start: from.value, end: to.value })
+        : 'Choisis de 1 à 366 jours dans l’ordre.';
+      if (!ok) return;
+      start = from.value;
+      end = to.value;
+      chooseEnd = false;
+      for (const cell of picker.querySelectorAll('[data-day]')) {
+        const date = cell.dataset.day;
+        cell.setAttribute('aria-pressed', String(date >= start && date <= end));
+        cell.classList.toggle('lp-edge', date === start || date === end);
       }
     };
     picker.onchange = (e) => {
+      if (!e.target.matches('select')) return;
       const y = picker.querySelector('[name=year]').value;
       const m = picker.querySelector('[name=month]').value;
       stepTo(iso(Date.UTC(+y, +m - 1, 1)), '[name=' + e.target.name + ']');
     };
     draw();
-    picker.querySelector('button').focus({ preventScroll: true });
+    picker
+      .querySelector(inHeader ? '.lp-edge, [data-day]:not(:disabled)' : 'button')
+      ?.focus({ preventScroll: true });
     picker.scrollIntoView({ block: 'nearest' });
   }
   function report() {
@@ -482,7 +585,9 @@ window.shopwayPerformance = function ({
     const options = Object.fromEntries(units().map((u) => [u, unitLabels[u]]));
     const control =
       key === 'trend'
-        ? selector('trend', 'Période des ventes', trends, trendPeriod)
+        ? previous
+          ? selector('trend', 'Période des ventes', trends, trendPeriod)
+          : ''
         : key === 'comparison'
           ? periodControls()
           : selector(key, 'Intervalle · ' + title, options, flowUnit);
@@ -492,11 +597,11 @@ window.shopwayPerformance = function ({
       <div class="lp-chart" data-plot="${key}" tabindex="0" role="group" aria-label="${title}. Utilise les flèches pour lire les valeurs."></div></article>`;
   }
   function render() {
-    const selected = current.products.find((p) => p.id === product);
     body.innerHTML = `<header class="lp-title">
      <div><h1>Vue des performances</h1>
-     <p><button data-lp="demo">Données de démonstration</button> · ${rangeLabel(range)}${selected ? ' · ' + esc(selected.name) : ''}</p></div>
-     <div class="lp-actions"><button data-lp="csv">${icon('file-down')}Exporter</button><button data-lp="filters">${icon('plus')}Filtres</button></div>
+     <p><button data-lp="demo">Données de démonstration</button></p></div>
+     ${toolbar()}
+     <button type="button" class="lp-control lp-export" data-lp="csv" aria-label="Exporter en CSV" title="Exporter en CSV">${icon('file-down')}<span>Exporter</span></button>
      </header>
      <div class="lp-metrics">${Object.keys(definitions).map(kpi).join('')}</div>
      <div class="lp-upper">${panel('comparison', 'Bilan financier')}${volume()}</div>
@@ -642,9 +747,19 @@ window.shopwayPerformance = function ({
         length,
         Math.max(
           2,
-          Math.floor(span / (unit === 'hour' ? 36 : duration(range) < 125 ? 65 : compare ? 46 : 50))
+          Math.floor(
+            span /
+              (unit === 'hour'
+                ? 36
+                : duration(range) < 125 || duration(range) > 366
+                  ? 65
+                  : compare
+                    ? 46
+                    : 50)
+          )
         )
       );
+      const longHistory = duration(range) > 366;
       const manyMonths = unit !== 'hour' && duration(range) >= 125;
       let ticksX;
       if (manyMonths) {
@@ -670,7 +785,8 @@ window.shopwayPerformance = function ({
         return unit === 'hour'
           ? date.getUTCHours() + ' h'
           : manyMonths
-            ? monthFormat.format(date).replace('.', '')
+            ? monthFormat.format(date).replace('.', '') +
+              (longHistory ? ' ' + points[i].start.slice(2, 4) : '')
             : shortDate.format(date);
       };
       let content = `<defs>
@@ -819,47 +935,6 @@ window.shopwayPerformance = function ({
     dialog.showModal();
   }
   const row = (name, value) => `<div class="lp-row"><span>${esc(name)}</span><b>${esc(value)}</b></div>`;
-  function filters() {
-    open(
-      'Filtrer le dashboard',
-      `<form>
-      <label>Période<select name="period">${['year', '1', '7', '14', '30', '90', 'custom'].map((k) => `<option value="${k}" ${k === period ? 'selected' : ''}>${periods[k]}</option>`).join('')}</select></label>
-      <div class="lp-dates">${['start', 'end'].map((k, i) => `<label>${i ? 'Fin' : 'Début'}<input type="date" name="${k}" min="2001-01-01" max="${today}" required value="${range[k]}"></label>`).join('')}</div>
-      <label>Produit<select name="product"><option value="">Tous les produits</option>${current.products.map((p) => `<option value="${esc(p.id)}" ${p.id === product ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
-      <p class="lp-hint" role="status"></p>
-      <div class="lp-actions"><button type="button" data-lp="reset">Réinitialiser</button><button type="submit">Appliquer</button></div></form>`
-    );
-    const form = dialog.querySelector('form'),
-      fields = form.elements;
-    const hint = form.querySelector('.lp-hint');
-    const validate = () => {
-      const count = duration({ start: fields.start.value, end: fields.end.value });
-      const ok = count >= 1 && count <= 366;
-      hint.textContent = ok
-        ? 'Dates incluses en UTC. La sélection s’applique à tous les graphiques.'
-        : 'Choisis de 1 à 366 jours, dans l’ordre chronologique.';
-      form.querySelector('[type=submit]').disabled = !ok;
-      return ok;
-    };
-    form.onchange = (e) => {
-      if (e.target.name === 'period' && fields.period.value !== 'custom') {
-        const { start, end } = preset(fields.period.value);
-        fields.start.value = start;
-        fields.end.value = end;
-      } else if (['start', 'end'].includes(e.target.name)) fields.period.value = 'custom';
-      validate();
-    };
-    form.onsubmit = (e) => {
-      e.preventDefault();
-      if (!validate()) return;
-      period = fields.period.value;
-      range = { start: fields.start.value, end: fields.end.value };
-      product = fields.product.value;
-      dialog.close();
-      load();
-    };
-    validate();
-  }
   function download() {
     const header = [
       'Démo Shopway · UTC',
@@ -934,13 +1009,17 @@ window.shopwayPerformance = function ({
       return load();
     }
     if (!current) return;
-    if (lp === 'dates') return togglePicker(button);
+    if (lp === 'presets') return toggleMenu(button);
+    if (lp === 'preset') {
+      hideMenu();
+      return selectPeriod(key, undefined, '[data-lp=presets]');
+    }
+    if (lp === 'dates' || lp === 'calendar') return togglePicker(button);
     if (lp === 'period') {
       const d = button.dataset.date;
       return selectPeriod(key, d ? { start: d, end: d } : undefined);
     }
     if (lp === 'report') return report();
-    if (lp === 'filters') return filters();
     if (lp === 'csv') return download();
     if (lp === 'events')
       return open(
@@ -983,6 +1062,7 @@ window.shopwayPerformance = function ({
     if (lp === 'detail') {
       const [name, format, info] = definitions[key];
       const values = [current, previous]
+        .filter(Boolean)
         .map((data) => {
           const value = metric(data.totals, key);
           return row(rangeLabel(data.range), value === null ? '—' : format(value));
@@ -990,13 +1070,13 @@ window.shopwayPerformance = function ({
         .join('');
       open(
         name,
-        `<p>${info}</p>${values}<p>La variation compare ces deux périodes. Clique sur le mini-graphique pour consulter les valeurs par intervalle.</p><div class="lp-actions"><button data-lp="csv">${icon('file-down')}Exporter</button><button data-lp="switch" data-design="statistics">Vue détaillée</button></div>`
+        `<p>${info}</p>${values}<p>${previous ? 'La variation compare ces deux périodes. ' : ''}Clique sur le mini-graphique pour consulter les valeurs par intervalle.</p><div class="lp-actions"><button data-lp="csv">${icon('file-down')}Exporter</button><button data-lp="switch" data-design="statistics">Vue détaillée</button></div>`
       );
     }
     if (lp === 'demo')
       open(
         'Données de démonstration',
-        `<p>Les montants viennent des commandes et du trafic de démonstration Shopway. Les frais et la publicité sont simulés. Les dates suivent le fuseau UTC.</p>${row('Commandes de démo enregistrées', num.format(current.recorded))}${row('Jours complétés par simulation', num.format(current.filledDays))}${row('Comparaison', rangeLabel(previous.range))}<p>Aucun paiement réel n’est inclus.</p>`
+        `<p>Les montants viennent des commandes et du trafic de démonstration Shopway. Les frais et la publicité sont simulés. Les dates suivent le fuseau UTC.</p>${row('Commandes de démo enregistrées', num.format(current.recorded))}${row('Jours complétés par simulation', num.format(current.filledDays))}${previous ? row('Comparaison', rangeLabel(previous.range)) : ''}<p>Aucun paiement réel n’est inclus.</p>`
       );
     if (lp === 'sources')
       open(
@@ -1022,6 +1102,10 @@ window.shopwayPerformance = function ({
   function change(e) {
     const select = e.target,
       key = select.dataset.lpUnit;
+    if (select.matches('.lp-product select')) {
+      product = select.value;
+      return load('.lp-product select');
+    }
     if (!key) return;
     if (key === 'flow') flowUnit = select.value;
     if (key === 'trend') trendPeriod = select.value;

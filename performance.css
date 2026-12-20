@@ -241,7 +241,6 @@
   text-transform: none;
   text-align: left;
 }
-.lp-title,
 .lp-actions,
 .lp-kpi header,
 .lp-box header,
@@ -253,10 +252,199 @@
   justify-content: space-between;
 }
 .lp-title {
-  align-items: flex-end;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 9px;
   margin-bottom: calc(9 * var(--u));
 }
+.lp-toolbar,
+.lp-range {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+.lp-toolbar {
+  gap: 9px;
+}
+.lp-range {
+  position: relative;
+  --lp-glow: #287fff;
+}
+.ws-app[data-performance] .lp-title .lp-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 32px;
+  padding: 0 11px;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--lp-text);
+  background: color-mix(in srgb, var(--lp-ink) 2%, var(--lp-raised));
+  border: 1px solid color-mix(in srgb, var(--lp-ink) 14%, var(--lp-raised));
+  border-radius: 8px;
+  cursor: pointer;
+}
+.lp-short-date {
+  display: none;
+}
+.lp-control span {
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.lp-control .lp-icon {
+  font-size: 16px;
+  flex: none;
+  color: var(--lp-muted);
+}
+.lp-control .lp-icon:last-of-type:not(:first-child) {
+  font-size: 15px;
+  color: inherit;
+}
+.ws-app[data-performance] .lp-title [data-lp='presets'] {
+  border-radius: 8px 0 0 8px;
+  padding-right: 8px;
+}
+.ws-app[data-performance] .lp-title [data-lp='calendar'] {
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+  color: color-mix(in srgb, var(--lp-text) 52%, var(--lp-muted));
+  font-weight: 450;
+}
+.ws-app[data-performance] .lp-title .lp-control:is(:hover, [aria-expanded='true']) {
+  background: color-mix(in srgb, var(--lp-ink) 8%, var(--lp-raised));
+}
+.lp-product {
+  position: relative;
+  max-width: 226px;
+}
+.ws-app[data-performance] .lp-product select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.lp-product:focus-within {
+  outline: 2px solid var(--lp-blue);
+  outline-offset: 2px;
+}
+.lp-range .lp-picker,
+#lp-presets {
+  left: 0;
+  right: auto;
+  z-index: 12;
+}
+#lp-presets {
+  position: absolute;
+  top: calc(100% + 4px);
+  padding: 4px;
+  width: max-content;
+  max-width: calc(100vw - 54px);
+  max-height: min(360px, 70dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--lp-ink) 16%, var(--lp-raised));
+  background: color-mix(in srgb, var(--lp-ink) 2%, var(--lp-raised));
+  box-shadow:
+    0 12px 28px -8px #0003,
+    0 2px 6px #0001;
+}
+#lp-presets button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  border-radius: 6px;
+  padding: 0 12px 0 4px;
+  font-size: 14px;
+  font-weight: 400;
+  gap: 5px;
+  color: var(--lp-ink);
+}
+#lp-presets button .lp-icon {
+  font-size: 15px;
+  opacity: 0;
+}
+#lp-presets [aria-checked='true'] .lp-icon {
+  opacity: 1;
+}
+#lp-presets button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--lp-ink) 9%, transparent);
+  outline-offset: -2px;
+}
+@container (max-width: 975px) {
+  .lp-title {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 6px;
+  }
+  .lp-toolbar {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .lp-title .lp-product {
+    max-width: min(36%, 270px);
+  }
+  .ws-app[data-performance] .lp-title .lp-control {
+    font-size: clamp(12px, 2.45cqw, 14px);
+    padding-inline: 10px;
+    gap: 6px;
+  }
+}
+@container (max-width: 620px) {
+  .lp-range[data-period='all'] .lp-full-date {
+    display: none;
+  }
+  .lp-range[data-period='all'] .lp-short-date {
+    display: inline;
+  }
+}
+@container (max-width: 530px) {
+  .lp-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+  }
+  .lp-title .lp-product {
+    max-width: 100%;
+  }
+  .lp-range .lp-control {
+    flex: 1 1 auto;
+  }
+  .lp-range .lp-picker {
+    max-width: 100%;
+  }
+  .lp-export span {
+    display: none;
+  }
+  .ws-app[data-performance] .lp-title .lp-control {
+    padding-inline: 7px;
+    gap: 4px;
+    font-size: 12px;
+  }
+}
+@container (max-width: 395px) {
+  .lp-full-date {
+    display: none;
+  }
+  .lp-short-date {
+    display: inline;
+  }
+  .ws-app[data-performance] .lp-title .lp-control {
+    padding-inline: 5px;
+  }
+  .ws-app[data-performance] .lp-title [data-lp='calendar'] {
+    flex-shrink: 0;
+  }
+}
+
 .ws-app[data-performance] .lp-title h1 {
   font-size: calc(19.8 * var(--u));
   font-weight: 500;
@@ -792,33 +980,27 @@
   color: var(--lp-muted);
   margin: 12px 0;
 }
-.lp-dialog label {
-  display: grid;
-  min-width: 0;
-  gap: 5px;
-  font-weight: 500;
-  font-size: 13px;
-  margin: 12px 0;
-}
-.lp-dialog .lp-dates {
+.lp-dates {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 .lp-dates label {
-  margin: 0;
+  display: grid;
+  gap: 4px;
+  color: var(--lp-muted);
+  font-size: 12px;
 }
-.ws-app .lp-dialog :is(input, select) {
-  border: 1px solid var(--lp-border);
-  padding: 8px;
-  border-radius: 9px;
+.ws-app[data-performance] .lp-dates input {
+  border: 1px solid var(--lp-rule);
+  padding: 0 4px;
+  border-radius: 7px;
   min-width: 0;
   width: 100%;
-  height: 40px;
+  height: 34px;
   color: var(--lp-text);
-  font-size: 14px;
+  font-size: 12px;
   background: var(--lp-surface);
-  font-weight: 400;
 }
 .lp-dialog .lp-actions {
   margin-top: 20px;
@@ -834,9 +1016,6 @@
 @container (max-width:890px) {
   .lp-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .lp-title {
-    align-items: center;
   }
   .lp-flow .lp-legend span {
     display: none;
@@ -856,10 +1035,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .lp-title {
-    align-items: flex-start;
-    flex-direction: column;
     margin-bottom: 2px;
-    gap: 14px;
   }
   .lp-flow .lp-legend span {
     display: flex;
@@ -949,9 +1125,6 @@
   .ws-app[data-performance] .lp-box h2 {
     font-size: 13px;
     line-height: 1.2;
-  }
-  .lp-dialog .lp-dates {
-    grid-template-columns: auto;
   }
   .lp-trend .lp-select svg:first-child {
     display: none;

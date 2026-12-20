@@ -112,6 +112,22 @@ function weekdaySamples(db, last) {
     .map((visit) => ({ visit, sales: dates.get(visit.date) }));
   return Map.groupBy(rows, (row) => new Date(row.visit.date).getUTCDay());
 }
+// Only this server-derived range can span more than 366 days.
+export function historyRange(db, end) {
+  const { start } = db
+    .prepare(
+      `
+    SELECT coalesce(min(day), ?) AS start FROM (
+      SELECT date AS day FROM daily_analytics WHERE is_synthetic=1
+      UNION ALL
+      SELECT substr(created_at,1,10) FROM orders
+      WHERE is_synthetic=1 AND status IN ('paid','refunded')
+    ) WHERE day BETWEEN '2000-01-01' AND ? AND date(day)=day
+  `
+    )
+    .get(end, end);
+  return { key: 'all', start, end, days: 1 + (Date.parse(end) - Date.parse(start)) / dayMs };
+}
 export function statistics(db, range, productId = '') {
   const products = db
     .prepare('SELECT id,name,price_cents FROM products WHERE is_synthetic=1 ORDER BY id')
