@@ -1,12 +1,12 @@
 'use strict';
 window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw,toast,goTasks}){
   const url=new URL(location.href);
-  if(url.searchParams.get('page')==='studio' && ['ideas','board','new','library','shoot','scenes'].includes(url.searchParams.get('tab'))){
+  if(url.searchParams.get('page')==='studio' && ['captures','ideas','board','new','library','shoot','scenes'].includes(url.searchParams.get('tab'))){
     sessionStorage.setItem('shopway-editorial-tab',url.searchParams.get('tab'));
 
   }
   const savedTab=sessionStorage.getItem('shopway-editorial-tab');
-  let working='',mode=['ideas','shoot','board','library','scenes'].includes(savedTab)?savedTab:'new',focus='',busy=false,network='',progress='',term='',matches=null,sort='date',kind='',length='',theme='',selected=new Set();
+  let working='',mode=['captures','ideas','shoot','board','library','scenes'].includes(savedTab)?savedTab:'new',focus='',busy=false,network='',progress='',term='',matches=null,sort='date',kind='',length='',theme='',selected=new Set();
   const el=s=>document.querySelector(s);
   const items=()=>state().sources.filter(s=>s.avatar===avatar()).map(s=>({...s,...state().collection.find(p=>p.source===s.id)}));
   const pending=()=>state()?.collection.filter(p=>p.state==='pending')||[];
@@ -17,7 +17,7 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
   const clock=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
   const label=p=>[p.platform,p.views!=null?Number(p.views).toLocaleString('fr-FR')+' vues':'',p.duration?clock(p.duration):''].filter(Boolean).join(' · ');
   function reset(next='new',key='',updateURL=true){
-    if(['ideas','shoot','board'].includes(next))sessionStorage.setItem('shopway-editorial-tab',next);
+    if(['captures','ideas','shoot','board'].includes(next))sessionStorage.setItem('shopway-editorial-tab',next);
     else sessionStorage.removeItem('shopway-editorial-tab');
     if(updateURL && new URL(location.href).searchParams.get('page')==='studio'){
       const dest=new URL(location.href);
@@ -30,12 +30,12 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
     const token=online?await online.studioToken(renew):'local';
     const url=new URL('/api/production',online?'http://127.0.0.1:4174':location.origin);
     url.search=new URLSearchParams({op,avatar:who,id,...extra});
-    const blob=payload instanceof Blob;
-    const r=await fetch(url,{method:'POST',credentials:'omit',redirect:'error',headers:{'X-Studio':token,'Content-Type':blob?payload.type:'application/json'},body:blob?payload:JSON.stringify(payload),signal:AbortSignal.timeout(op==='render'?120000:20000)})
+    const blob=payload instanceof Blob,form=payload instanceof FormData;
+    const r=await fetch(url,{method:'POST',credentials:'omit',redirect:'error',headers:{'X-Studio':token,...(form?{}:{'Content-Type':blob?payload.type:'application/json'})},body:blob||form?payload:JSON.stringify(payload),signal:AbortSignal.timeout(['render','capture','captureUpload'].includes(op)?120000:20000)})
       .catch(()=>{throw Error('Mac inaccessible. Lance npm run studio sur le Mac et autorise le réseau local.');});
     if(r.status===403&&online&&!renew)return mac(op,who,id,payload,extra,true);
     if(!r.ok)throw Error((await r.json()).error||'Mac indisponible.');
-    return ['scene','video','frame'].includes(op)?r.blob():r.json();
+    return ['scene','video','frame','captureVideo'].includes(op)?r.blob():r.json();
   }
   async function display(node,op,who,id){
     if(!node)return;
@@ -99,7 +99,7 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
     return result;
   }
   function header(){
-    return `<nav class="lib-nav">${[['new','Adapter'],['board','Tableau'],['library','Collection · '+items().length],['ideas','Idées'],['shoot','Tournage'],['scenes','Décors']].map(([k,l])=>btn(k,l,mode===k?'is-active':'')).join('')}</nav><p class="lib-queue" data-queue role="status" hidden></p>`;
+    return `<nav class="lib-nav">${[['new','Adapter'],['board','Tableau'],['library','Collection · '+items().length],['captures','Captures'],['ideas','Idées'],['shoot','Tournage'],['scenes','Décors']].map(([k,l])=>btn(k,l,mode===k?'is-active':'')).join('')}</nav><p class="lib-queue" data-queue role="status" hidden></p>`;
   }
   function content(){
     if(mode==='scenes')return '<section class="lib-settings"><h2>Décors de '+esc(state().avatars.find(a=>a.id===avatar()).name)+'</h2><p>Ajoute une photo du profil dans chacun de ses décors. Pour une face caméra, le Mac proposera la photo la plus proche du plan de référence.</p><form data-scene-form><input name="name" required maxlength="70" placeholder="Bureau, fauteuil…" aria-label="Nom du décor"><input name="file" type="file" required accept="image/png,image/jpeg,image/webp" aria-label="Photo du profil dans son décor"><button class="lib-primary">Ajouter</button></form><div class="lib-grid" data-scenes></div></section>';
@@ -242,7 +242,7 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
     const k=b.dataset.lib;
     b.disabled=true;
     try{
-      if(['new','scenes','library','ideas','shoot','board'].includes(k)){reset(k);draw();return;}
+      if(['new','scenes','library','ideas','shoot','board','captures'].includes(k)){reset(k);draw();return;}
       if(k==='resume'){network='';pump();return;}
       if(k==='item'){focus=b.dataset.id;draw();return;}
       if(k==='edit'){const id=focus;reset();draw();const s=el('.st-origin select');s.value=id;s.dispatchEvent(new Event('change',{bubbles:true}));return;}

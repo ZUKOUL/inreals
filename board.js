@@ -403,6 +403,9 @@ window.shopwayBoard = function ({
           ? '<video controls playsinline preload="metadata"></video>'
           : '') +
         text('Résumé', a.summary) +
+        text('Accroche', a.hook) +
+        text('Proposition de script', a.script) +
+        (a.variants ? '<details><summary>Accroches et formats</summary>'+text('Variantes proposées',a.variants)+'</details>' : '') +
         text('Note', d.note) +
         text('Repères de veille', d.context);
       if (!a.summary && !d.note)
@@ -411,7 +414,8 @@ window.shopwayBoard = function ({
         body += `<details><summary>${a.samples.length} images examinées</summary>${a.samples.map((s) => `<p>${d.video ? btn('seek', clock(s.time), 'play', s.time) : clock(s.time)} · <b>${esc(s.label)}</b>${s.text ? '<br>' + esc(s.text) : ''}</p>`).join('')}<small>Format et texte détectés à vérifier.</small></details>`;
       if (d.note) body += btn('edit', 'Modifier la note', 'note', c.id);
     } else if (u.section === 'Script') {
-      body = text('Original', d.transcript) + text('Traduction française', d.translation);
+      body = text('Original', d.transcript) + text('Traduction française', d.translation) +
+        (a.segments?.length ? '<details><summary>Repères audio</summary>'+a.segments.map(s=>'<p>'+ (d.video ? btn('seek',clock(s.time),'play',s.time) : clock(s.time))+' · '+esc(s.body)+'</p>').join('')+'</details>' : '');
     } else if (u.section === 'Plans') {
       body =
         text('Prompt de tournage', a.prompt) +
@@ -481,6 +485,7 @@ window.shopwayBoard = function ({
         } else message('Résultat enregistré sur la carte.');
       }
     } catch (e) {
+      if (run.inbox) throw e;
       if (who === avatar()) error(e);
     } finally {
       busy.delete(who);
@@ -524,6 +529,11 @@ window.shopwayBoard = function ({
       processing.delete(c.id);
     }
   }
+  function revealBoard(ids) {
+    library.reset('board');
+    Object.assign(view(), { panel: ids.length === 1 ? 'detail' : '', section: 'Résumé', detail: null, chosen: ids, reveal: true });
+    navigate('studio');
+  }
   async function add(items, fromTracking = false, position, thumbnail) {
     const who = avatar(),
       u = view(),
@@ -549,13 +559,7 @@ window.shopwayBoard = function ({
     if (avatar() !== who) return;
     const added = ids.map(card).filter(Boolean);
     if (fromTracking) {
-      library.reset('board');
-      u.panel = ids.length === 1 ? 'detail' : '';
-      u.section = 'Résumé';
-      u.detail = null;
-      u.chosen = ids;
-      u.reveal = true;
-      navigate('studio');
+      revealBoard(ids);
     } else if (root()) {
       const browse = u.panel === 'browse' && !compact();
       u.chosen = browse ? [] : ids;
@@ -980,6 +984,10 @@ window.shopwayBoard = function ({
   return {
     page,
     mount,
+    fromCapture: (id) => revealBoard([id]),
+    analyseCapture: (who,id) => processRun(who, {
+      mode:'analyse',ids:[id],question:'',job:crypto.randomUUID(),start:Date.now(),inbox:true
+    }),
     fromHome: (url) => add([{ type: 'url', url }], true),
     fromTracking: (ids) =>
       add(

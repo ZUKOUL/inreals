@@ -42,8 +42,8 @@ export function openDB(path) {
   db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;');
   atomic(db, () => {
     const version = db.prepare('PRAGMA user_version').get().user_version;
-    if (version > 7) throw new Error('Version de la base Creator incompatible');
-    for (let next = version + 1; next <= 7; next++) {
+    if (version > 8) throw new Error('Version de la base Creator incompatible');
+    for (let next = version + 1; next <= 8; next++) {
       const file = String(next).padStart(3, '0') + '.up.sql';
       db.exec(readFileSync(new URL('./migrations/' + file, import.meta.url), 'utf8'));
     }

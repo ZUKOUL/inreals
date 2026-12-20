@@ -1,3 +1,4 @@
+import {captures,capturesState} from './captures.mjs';
 import {board,boardState} from './board.mjs';
 import {editorial,editorialState} from './editorial.mjs';
 import {collect,finish,production,summary,correct} from './collection.mjs';
@@ -56,6 +57,7 @@ export function createAPI(directory, http, options = {}) {
       editorial:editorialState(db),
       account:{...db.prepare('SELECT handle,profile FROM account').get(),photo:false},
       board:boardState(db),
+      captures:capturesState(db),
       collection:summary(db),
       avatars: all("SELECT * FROM avatars ORDER BY id='self' DESC,rowid"),
       portraits: all('SELECT * FROM portraits'),
@@ -172,7 +174,7 @@ export function createAPI(directory, http, options = {}) {
             'memories',
             'competitors',
             'sources',
-            'board_cards','board_answers',
+            'board_cards','board_answers','captures','capture_entries','capture_presets','capture_links',
             'editorial_sets','ideas','channels','shots','editorial_plans',
             'productions','creatives','readings','brand_log','destinations',
             'tasks',
@@ -199,6 +201,7 @@ export function createAPI(directory, http, options = {}) {
       }
       if (req.method === 'POST') {
         if(path==='account')return atomic(db,()=>saveAccount(body));
+        if(path==='captures')return captures(db,body,options.captureRequest);
         if(path==='board')return atomic(db,()=>board(db,body));
         if(path==='editorial')return atomic(db,()=>editorial(db,body));
         if(path==='tracking')return atomic(db,()=>track(db,body));
@@ -233,7 +236,10 @@ export function createAPI(directory, http, options = {}) {
     throw new Problem(404, 'Route inconnue.');
   }
   return {
-    loadProfiles(profiles){atomic(db,()=>{for(const {id,...profile} of profiles) saveProfile(db,id,profile);});},
+    loadProfiles(profiles){atomic(db,()=>{for(const {id,...profile} of profiles){
+      if(id==='lio' && /^(lio|jace)$/i.test(profile.name.trim())) profile.name='Jahseh';
+      saveProfile(db,id,profile);
+    }});},
     settle:worker.settle,
     async close() {
       await worker.stop();

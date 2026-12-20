@@ -18,6 +18,7 @@ window.shopwayAccount = (() => {
         ['board', 'Tableau IA'],
         ['studio', 'Adapter une vidéo'],
         ['library', 'Collection'],
+        ['captures', 'Captures iPhone'],
       ],
     ],
     [
@@ -73,7 +74,7 @@ window.shopwayAccount = (() => {
       ],
     ],
   ];
-  const studio = ['board', 'library', 'ideas', 'shoot', 'scenes'];
+  const studio = ['captures', 'board', 'library', 'ideas', 'shoot', 'scenes'];
   const attr = (id) => (studio.includes(id) ? `data-studio-to="${id}"` : `data-nav="${id}"`);
   const item = ([id, text]) =>
     `<button type="button" class="ws-nav-item" ${attr(id)}><span>${text}</span>${id === 'today' ? '<small class="ac-count" hidden></small>' : ''}</button>`;

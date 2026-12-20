@@ -99,11 +99,14 @@ function createIdea(db, who, name, channel, values = {}, slot = null, parent = n
   return { id: identifier };
 }
 function importSet(db, who, seed) {
-  check(['lio', 'chanel'].includes(who), 'Ce fichier concerne Lio et Chanel.');
+  check(['lio', 'chanel'].includes(who), 'Ce fichier concerne Jahseh et Chanel.');
   avatar(db, who);
   if (getSet(db, who)) return false;
   const { comptes, idees, scenes, episodes, hooks } = seed[who];
-  const leads = seed.veille.filter((x) => x.avatar === who);
+  const leads = seed.veille.filter((x) => x.avatar === who).map((lead) =>
+    who === 'lio' && lead.branding === 'Référence principale de Lio'
+      ? { ...lead, branding: 'Référence principale de Jahseh' } : lead
+  );
   const refs = importLeads(db, who, leads);
   const channels = new Map();
   for (const c of comptes) {

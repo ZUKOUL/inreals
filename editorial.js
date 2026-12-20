@@ -418,7 +418,7 @@ window.shopwayEditorial = function ({
           ) +
             select('Importer pour', 'scope', 'one', [
               ['one', person()],
-              ['both', 'Lio et Chanel'],
+              ['both', 'Jahseh et Chanel'],
             ]),
           'Importer'
         );

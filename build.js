@@ -31,6 +31,8 @@ const files = [
   'private.js',
   'collection.js',
   'board.css',
+  'captures.css',
+  'captures.js',
   'board.js',
   'editorial.js',
   'editorial.css',

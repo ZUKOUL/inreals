@@ -24,6 +24,10 @@ const report = metrics.extend({
   thumb: thumbnail.optional(),
   transcript: text(20000).default(''),
   summary: text(1400).optional(),
+  hook: text(500).optional(),
+  script: text(1500).optional(),
+  variants: text(2100).optional(),
+  segments: z.array(z.object({time:z.number().min(0).max(180),body:text(800)})).max(150).optional(),
   translation: text(20000).optional(),
   prompt: text(1600).optional(),
   format: text(60).optional(),
@@ -102,6 +106,9 @@ export function boardDetail(db, identifier) {
   const production = b.source && db.prepare('SELECT result FROM productions WHERE source=?').get(b.source);
   const p = JSON.parse(production?.result || '{}');
   const analysis = JSON.parse(b.analysis);
+  const capture = db.prepare(`SELECT c.url,e.goal,e.format,e.notes FROM capture_links l
+    JOIN capture_entries e ON e.stamp=l.stamp JOIN captures c ON c.id=e.capture
+    WHERE l.board=? AND l.avatar=? ORDER BY e.captured DESC LIMIT 1`).get(identifier,b.avatar);
   const detail = JSON.parse(b.details || '{}');
   return {
     ...b,
@@ -113,7 +120,8 @@ export function boardDetail(db, identifier) {
     scripts: p.scripts || [],
     format: analysis.format || p.format || detail.format || '',
     video: analysis.video || p.video,
-    context: [detail.hook, detail.notes, detail.cta, detail.review].filter(Boolean).join('\n'),
+    capture:capture?.url,
+    context: [detail.hook, detail.notes, detail.cta, detail.review, capture?.goal, capture?.format, capture?.notes].filter(Boolean).join('\n'),
     answers: db.prepare('SELECT * FROM board_answers WHERE card=? ORDER BY rowid DESC').all(identifier),
   };
 }
@@ -222,7 +230,8 @@ function input(db, profile, d) {
     profile,
     notes,
     question: d.question,
-    url: analyse ? primary.url : null,
+    ...(primary.capture ? { capture:primary.capture, brief:primary.context.slice(0,2400) } : {}),
+    url: analyse && !(primary.capture && primary.transcript) ? primary.url : null,
     transcript: primary.transcript,
     title: primary.title,
     ...(duration > 0 && duration <= 180 ? { duration } : {}),

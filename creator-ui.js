@@ -747,7 +747,7 @@ window.shopwayCreator = function ({
           )
           .join('')}</details>`
       : '';
-    return '<div class="st-head"><h1>Content Studio</h1>'+tabs()+'</div>'+library.header()+(library.mode==='board'?board.page():['ideas','shoot'].includes(library.mode)?editorial.page():result?output()+history:library.mode!=='new'?library.content():
+    return '<div class="st-head"><h1>Content Studio</h1>'+(library.mode==='captures'?'':tabs())+'</div>'+library.header()+(library.mode==='captures'?inbox.page():library.mode==='board'?board.page():['ideas','shoot'].includes(library.mode)?editorial.page():result?output()+history:library.mode!=='new'?library.content():
       studioForm(current,refs)+'<div class="st-archive"><details><summary>Historique · '+runs.length+'</summary>'+history+'</details>'+ledger+'</div>');
   }
 
@@ -776,6 +776,11 @@ window.shopwayCreator = function ({
     refresh:async()=>{data=await api('state');},
     openIdea:id=>{editorial.openTask({planKey:'idea/'+id,evidence:id});draw();}
   });
+  const inbox=window.shopwayCaptures({api,esc,icon,analyse:board.analyseCapture,showModal,closeModal,formField,state:()=>data,library,toast,
+    refresh:async()=>{data=await api('state');},
+    onBoard:async(who,id)=>{if(selected!==who)choose(who);await board.fromCapture(id);},
+    openIdea:(who,id)=>{if(selected!==who)choose(who);editorial.openTask({planKey:'idea/'+id,evidence:id});draw();}
+  });
   const personal=window.shopwayAccount.create({api,state:()=>data,esc,icon,app,action,choose,navigate,draw,library,board,modal,field,toast,searchMenu});
   const pages = { home:personal.home,account:personal.account,tracking:tracking.page, today:desk.today, overview:desk.overview, avatars, references, studio, growth };
   const stop = () => clearTimeout(timer);
@@ -785,7 +790,7 @@ window.shopwayCreator = function ({
     personal.mount();
     desk.mount();
     tracking.mount();
-    if(app.page==='studio'){wireStudio();editorial.mount();board.mount();}
+    if(app.page==='studio'){wireStudio();editorial.mount();board.mount();inbox.mount();}
     library.mount();
   }
   async function render(token = app.routeToken, quiet = false) {
@@ -1145,6 +1150,6 @@ window.shopwayCreator = function ({
     personal.sync();
   }
   return { render, sidebar, tab:()=>library.mode,openTab:k=>{
-    if(['board','new','library','ideas','shoot','scenes'].includes(k))library.reset(k,'',false);
+    if(['board','new','library','ideas','shoot','scenes','captures'].includes(k))library.reset(k,'',false);
   },stop:()=>{ stop();desk.unmount();document.querySelector('.tr-scope')?.remove(); } };
 };
