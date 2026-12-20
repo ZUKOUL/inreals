@@ -339,9 +339,6 @@
 .lp-kpi:nth-child(3) {
   --color: #27b4eb;
 }
-.lp-kpi:nth-child(4) {
-  --color: #39bb95;
-}
 [data-theme='dark'] .lp-kpi {
   --lp-faint: #373d43;
 }
@@ -430,6 +427,19 @@
 }
 .lp-kpi[data-kpi='conversion'] svg:not(.lp-icon) {
   mask-image: linear-gradient(#000 52%, #0007 92%, transparent);
+}
+.lp-mini .lp-buyers {
+  mask-image: none;
+}
+.lp-buyers .lp-halo {
+  filter: blur(5px);
+  transform: translateY(1px);
+  opacity: 0.44;
+  pointer-events: none;
+}
+.lp-buyers rect:has(title):hover {
+  stroke: #fff;
+  stroke-width: 1.25;
 }
 .lp-halo {
   filter: blur(4px);
@@ -1032,6 +1042,19 @@
 }
 .lp-comparison .lp-chart .lp-line {
   stroke-width: 1.9;
+  filter: drop-shadow(0 0 1.5px color-mix(in srgb, currentColor 50%, transparent))
+    drop-shadow(0 0 5px color-mix(in srgb, currentColor 38%, transparent));
+}
+.lp-comparison .lp-dots {
+  opacity: 0.32;
+  pointer-events: none;
+}
+.lp-comparison .lp-dots[href='#lp-cost-area'] {
+  opacity: 0.58;
+}
+[data-theme='dark'] .lp-comparison {
+  --lp-income: #ffba44;
+  --lp-cost: #29caff;
 }
 .lp-comparison .lp-chart .lp-income {
   color: var(--lp-income);
@@ -1054,12 +1077,12 @@
 }
 .lp-comparison .lp-marker,
 .lp-comparison .lp-tip i {
-  --line: #5fd07c;
+  --line: var(--lp-income);
   fill: var(--line);
 }
 .lp-comparison .lp-tip [data-index='1'],
 .lp-comparison .lp-marker[data-index='1'] {
-  --line: var(--lp-glow);
+  --line: var(--lp-cost);
 }
 .lp-comparison .lp-tip {
   padding: calc(9 * var(--u)) calc(11 * var(--u));

@@ -196,11 +196,12 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
     }
     return rows;
   }
-  // At most eighteen equal slices, with no interpolation across a missing conversion rate.
-  // Normalise unequal day counts for the three additive series.
+  const buyerRows = [12, 10, 8, 4, 2, 1];
+  const buyerCells = buyerRows.reduce((total, width) => total + width, 0);
+  // Use the same intervals in each miniature and its history. Normalise unequal day counts.
   function miniatureData(key) {
     const points = current.points;
-    const count = Math.min(18, points.length);
+    const count = Math.min(key === 'buyers' ? buyerCells : 18, points.length);
     return Array.from({ length: count }, (_, i) => {
       const slice = points.slice(
         Math.floor((i * points.length) / count),
@@ -220,13 +221,48 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
       return { value, label };
     });
   }
+  function buyerGrid(points, peak) {
+    // Keep the latest interval at the bottom. Unused cells have no tooltip.
+    let index = points.length - buyerCells;
+    const tiles = buyerRows
+      .map((width, row) =>
+        Array.from({ length: width }, (_, col) => {
+          const point = points[index++];
+          const intensity = point && peak ? point.value / peak : 0;
+          const title = point
+            ? `<title>${point.label} · ${dec.format(point.value)} / ${duration(range) === 1 ? 'h' : 'jour'}</title>`
+            : '';
+          const opacity = point?.value ? 0.22 + 0.78 * intensity : point ? 0.9 : 0.36;
+          return `<rect x="${col * 10 + 0.95}" y="${row * 10 + 0.95}" width="8.1" height="8.1" rx="2.2"
+          fill="${point?.value ? 'url(#lp-ice)' : 'var(--lp-faint)'}" opacity="${opacity}">${title}</rect>`;
+        }).join('')
+      )
+      .join('');
+    return `<svg class="lp-buyers" viewBox="0 0 120 60" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">
+      <defs>
+        <linearGradient id="lp-ice" gradientUnits="userSpaceOnUse" x1="0" y1="50" x2="105" y2="0">
+          <stop stop-color="#00aeff"/><stop offset=".37" stop-color="#00bcfd"/><stop offset="1" stop-color="#b2ecff"/>
+        </linearGradient>
+        <linearGradient id="lp-frost" x1=".2" y1="0" x2=".8" y2="1">
+          <stop stop-color="white" stop-opacity=".85"/><stop offset=".45" stop-color="white" stop-opacity=".08"/>
+          <stop offset=".74" stop-color="#008cda" stop-opacity=".12"/><stop offset="1" stop-color="#edfbff" stop-opacity=".6"/>
+        </linearGradient>
+      </defs>
+      <use class="lp-halo" href="#lp-buyer-tiles"/>
+      <g id="lp-buyer-tiles" stroke="url(#lp-frost)" stroke-width="1">${tiles}</g>
+    </svg>`;
+  }
   function miniature(key) {
     if (!current.totals.orders && !current.totals.visitors) return '';
     const points = miniatureData(key);
     const valid = points.map((p) => p.value).filter((n) => n !== null);
     if (!valid.length) return '';
-    const low = Math.min(...valid),
-      high = Math.max(...valid);
+    const high = Math.max(...valid);
+    const graphic =
+      key === 'buyers' ? buyerGrid(points, high) : sparkline(key, points, Math.min(...valid), high);
+    return `<button type="button" class="lp-mini" data-lp="history" data-key="${key}" aria-label="Historique · ${definitions[key][0]}">${graphic}</button>`;
+  }
+  function sparkline(key, points, low, high) {
     const gradient = 'lp-spark-' + key;
     const fill = 'url(#' + gradient + ')';
     const bars = key === 'conversion';
@@ -250,13 +286,12 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
       graphics = `<path d="${path} V54 H1Z" fill="${fill}"/>
        <path d="${path}" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
     }
-    return `<button type="button" class="lp-mini" data-lp="history" data-key="${key}" aria-label="Historique · ${definitions[key][0]}">
-      <svg viewBox="0 0 100 54" preserveAspectRatio="none" aria-hidden="true">
+    return `<svg viewBox="0 0 100 54" preserveAspectRatio="none" aria-hidden="true">
       <defs><linearGradient id="${gradient}" x1="0" x2="0" y1="0" y2="1">
         <stop stop-color="currentColor" stop-opacity=".42"/><stop offset=".62" stop-color="currentColor" stop-opacity=".14"/>
         <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
       </linearGradient></defs>
-      <g class="lp-halo">${graphics}</g>${graphics}</svg></button>`;
+      <g class="lp-halo">${graphics}</g>${graphics}</svg>`;
   }
   function kpi(key) {
     const [label, format] = definitions[key];
@@ -509,11 +544,22 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
         .join('')
     );
   }
+  function earningsPaint(name, opacity) {
+    return `<linearGradient id="${name}-fill" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="var(--${name})" stop-opacity="${opacity}"/>
+      <stop offset="1" stop-color="var(--${name})" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="${name}-dots" patternUnits="userSpaceOnUse" width="6" height="6">
+      <circle cx="3" cy="3" r=".65" fill="var(--${name})"/>
+    </pattern>`;
+  }
   function lineMarkup(values, x, y, bottom, name, area) {
     const points = values.map((v, i) => ({ x: x(i), y: y(v) }));
     const path = pathFor(points);
     const fill = area
-      ? `<path fill="url(#${name}-fill)" d="${path} L${points.at(-1).x} ${bottom} H${points[0].x}Z"/>`
+      ? `<defs><path id="${name}-area" d="${path} L${points.at(-1).x} ${bottom} H${points[0].x}Z"/></defs>
+        <use href="#${name}-area" fill="url(#${name}-fill)"/>
+        <use class="lp-dots" href="#${name}-area" fill="url(#${name}-dots)"/>`
       : '';
     return fill + `<path fill="none" class="lp-line ${name}" d="${path}"/>`;
   }
@@ -613,7 +659,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
             : shortDate.format(date);
       };
       let content = `<defs>
-          ${compare ? ['lp-income', 'lp-cost'].map((name, i) => `<linearGradient id="${name}-fill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="var(--${name})" stop-opacity="${i ? 0.21 : 0.13}"/><stop offset="1" stop-color="var(--${name})" stop-opacity="0"/></linearGradient>`).join('') : ''}
+          ${compare ? earningsPaint('lp-income', 0.13) + earningsPaint('lp-cost', 0.21) : ''}
           ${flow ? ['in', 'out'].map((name, i) => `<linearGradient id="lp-${name}" x1="0" x2="0" y1="${i}" y2="${1 - i}"><stop stop-color="var(--lp-${name})"/><stop offset="1" stop-color="var(--lp-${name}-pale)"/></linearGradient>`).join('') : ''}
         </defs>`;
       content += ticks
