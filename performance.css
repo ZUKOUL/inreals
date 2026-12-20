@@ -1043,8 +1043,8 @@
   }
 }
 .lp-comparison {
-  --lp-income: #e7a12a;
-  --lp-cost: #00baf7;
+  --lp-income: #00baf7;
+  --lp-cost: #e7a12a;
   --series: var(--lp-income);
   --lp-glow: #287fff;
 }
@@ -1065,8 +1065,8 @@
   opacity: 0.58;
 }
 [data-theme='dark'] .lp-comparison {
-  --lp-income: #ffba44;
-  --lp-cost: #29caff;
+  --lp-income: #29caff;
+  --lp-cost: #ffba44;
 }
 .lp-comparison .lp-chart .lp-income {
   color: var(--lp-income);
