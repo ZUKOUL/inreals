@@ -554,7 +554,7 @@ window.shopwayStatistics = function ({ request, icon, esc, setContent, toast, se
     modal(
       newView ? 'Ma vue' : 'Personnaliser le dashboard',
       `<form data-custom>
-    ${newView ? '' : '<label>Apparence<select name="design"><option value="statistics">Statistiques</option><option value="clean">Shopway clean</option><option value="rewards">Content Rewards</option></select></label>'}
+    ${newView ? '' : '<label>Apparence<select name="design"><option value="statistics">Statistiques</option><option value="performance">Performances</option><option value="clean">Shopway clean</option><option value="rewards">Content Rewards</option></select></label>'}
     <p>Choisis les cartes à afficher. La première occupe toute la largeur.</p>
     <div class="swa-checks">${[...new Set([...previous, ...Object.keys(tiles)])].map((k) => `<label><input type="checkbox" name="tile" value="${k}" ${previous.includes(k) ? 'checked' : ''}>${tiles[k]}${tool('up:' + k, 'up', 'Monter · ' + tiles[k])}</label>`).join('')}</div>
     <p role="alert"></p><footer>${btn('reset', 'Réinitialiser')}<button type="submit">Enregistrer</button></footer></form>`

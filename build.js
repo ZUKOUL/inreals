@@ -17,6 +17,8 @@ const files = [
   'workspace.js',
   'dashboard.js',
   'dashboard.css',
+  'performance.css',
+  'performance.js',
   'store.html',
   'store.css',
   'store.js',
