@@ -119,7 +119,7 @@ body:has(.ws-app) {
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1.35px;
+  stroke-width: 1.9;
 }
 
 .ws-sidebar {
@@ -2597,11 +2597,12 @@ body:has(.ws-app) {
   .ws-sidebar {
     width: min(294px, calc(100vw - 42px));
     translate: -102% 0;
-    transition: translate 170ms ease;
+    transition: translate 200ms cubic-bezier(.4, 0, .2, 1), visibility 200ms;
   }
 
   .ws-app.is-drawer-open .ws-sidebar {
     translate: 0 0;
+    transition: translate 280ms cubic-bezier(.26, .72, .24, 1);
   }
 
   .ws-drawer-close {
@@ -2620,7 +2621,7 @@ body:has(.ws-app) {
     background: var(--ws-backdrop);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 170ms ease;
+    transition: opacity 210ms ease;
   }
 
   .ws-app.is-drawer-open .ws-drawer-scrim {
@@ -2637,8 +2638,26 @@ body:has(.ws-app) {
     padding: 0 18px;
   }
 
-  .ws-menu-button {
+  .ws-app .ws-icon-button.ws-menu-button {
     display: inline-grid !important;
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--ws-border);
+    color: var(--ws-strong);
+    box-shadow: 0 1px 3px #0000000a, 0 2px 6px #00000005, inset 0 1px 1px #ffffff14;
+    transition: background-color 180ms ease, transform 180ms ease;
+  }
+
+  .ws-menu-button .ws-icon {
+    width: 18px;
+    height: 18px;
+    stroke-width: 2.4;
+  }
+
+  .ws-menu-button:active {
+    transform: scale(.94);
   }
 
   .ws-global-search {

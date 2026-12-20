@@ -1,27 +1,6 @@
-// Dashboard Shopway. Icon paths adapted from the supplied Loopo Overview (Ingot UI).
 'use strict';
-window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, searchMenu }) {
-  const paths = {
-    table:
-      '<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M3 14.5h18M10 9v11"/></g>',
-    grid: '<g fill="currentColor"><path d="M9 3a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zm0 12a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2zm10 -4a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zm0 -8a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2z" /></g>',
-    right:
-      '<g fill="none" stroke="currentColor" stroke-width="1.51" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6l-6 6" /></g>',
-    search:
-      '<g fill="none" stroke="currentColor" stroke-width="1.51" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /><path d="M21 21l-6 -6" /></g>',
-    bell: '<path d="M10 5A2 2 0 1 1 14 5 7 7 0 0 1 18 11V14A4 4 0 0 0 20 17H4A4 4 0 0 0 6 14V11A7 7 0 0 1 10 5" fill="currentColor" fill-opacity="0.4"/><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17V18A3 3 0 0 0 15 18V17"/></g>',
-    download:
-      '<g fill="none" stroke="currentColor" stroke-width="1.51" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" /><path d="M12 17v-6" /><path d="M9.5 14.5l2.5 2.5l2.5 -2.5" /></g>',
-    plus: '<g fill="none" stroke="currentColor" stroke-width="1.51" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l0 14" /><path d="M5 12l14 0" /></g>',
-    more: '<g fill="none" stroke="currentColor" stroke-width="1.83" stroke-linecap="round" stroke-linejoin="round"><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /><path d="M11 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /><path d="M11 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /></g>',
-    arrow:
-      '<g fill="none" stroke="currentColor" stroke-width="1.83" stroke-linecap="round" stroke-linejoin="round"><path d="M17 7l-10 10" /><path d="M8 7l9 0l0 9" /></g>',
-    calendar:
-      '<g fill="none" stroke="currentColor" stroke-width="1.83" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12" /><path d="M16 3v4" /><path d="M8 3v4" /><path d="M4 11h16" /></g>',
-    down: '<g fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6" /></g>',
-  };
-  const icon = (key) =>
-    `<svg class="lp-icon" aria-hidden="true" fill="none" viewBox="0 0 24 24">${paths[key]}</svg>`;
+window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, searchMenu, icon: symbol }) {
+  const icon = (name) => symbol(name, 'lp-icon');
   const day = 86400000,
     iso = (ms) => new Date(ms).toISOString().slice(0, 10);
   const shift = (date, n) => iso(Date.parse(date) + n * day);
@@ -92,7 +71,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
   const topbar = shell.querySelector('.ws-topbar');
   const header = document.createElement('div');
   header.className = 'lp-bar';
-  header.innerHTML = `<div class="lp-crumb"><button type="button" data-nav="home">${icon('grid')}<span>Espace</span></button>${icon('right')}<button type="button" data-lp="design" aria-haspopup="dialog" title="Changer de présentation">Dashboard ${icon('down')}</button></div>
+  header.innerHTML = `<div class="lp-crumb"><button type="button" data-nav="home">${icon('grid')}<span>Espace</span></button>${icon('chevron-right')}<button type="button" data-lp="design" aria-haspopup="dialog" title="Changer de présentation">Dashboard ${icon('chevron-down')}</button></div>
  <button type="button" data-lp="search" aria-label="Rechercher dans Shopway">${icon('search')}<span>Rechercher</span></button>
  <button type="button" data-lp="events" aria-label="Derniers paiements" title="Derniers paiements">${icon('bell')}</button>`;
   topbar.querySelector('.ws-top-actions').before(header);
@@ -303,9 +282,9 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
     const change =
       delta === null
         ? 'Sans comparaison'
-        : `<span class="${delta < 0 ? 'negative' : delta > 0 ? 'positive' : ''}">${delta ? icon('arrow') : ''}${delta > 0 ? '+' : ''}${percent(delta)}</span> ${note}`;
+        : `<span class="${delta < 0 ? 'negative' : delta > 0 ? 'positive' : ''}">${delta ? icon('arrow-up-right') : ''}${delta > 0 ? '+' : ''}${percent(delta)}</span> ${note}`;
     return `<article class="lp-kpi" data-kpi="${key}">
-        <header><h2>${label}</h2><button data-lp="detail" data-key="${key}" aria-label="Détail · ${label}">${icon('more')}</button></header>
+        <header><h2>${label}</h2><button data-lp="detail" data-key="${key}" aria-label="Détail · ${label}">${icon('ellipsis-vertical')}</button></header>
         <div class="lp-value"><div><strong>${value === null ? '—' : format(value)}</strong><div class="lp-change">${change}</div></div>
         ${miniature(key)}</div></article>`;
   }
@@ -313,7 +292,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
   function volume() {
     return `<article class="lp-box lp-volume">
     <header><div><h2>Ventes par canal</h2><strong>${euros(current.totals.gross)}</strong></div>
-    <button class="lp-square" data-lp="sources" aria-label="Voir les canaux de vente">${icon('more')}</button></header>
+    <button class="lp-square" data-lp="sources" aria-label="Voir les canaux de vente">${icon('ellipsis-vertical')}</button></header>
     ${sources()
       .map(({ label, value }) => {
         const pct = current.totals.gross ? (100 * value) / current.totals.gross : 0;
@@ -324,7 +303,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
       .join('')}</article>`;
   }
   function selector(key, label, values, selected) {
-    return `<label class="lp-select">${key === 'flow' ? '' : icon('calendar')}<span>${values[selected]}</span>${icon('down')}
+    return `<label class="lp-select">${key === 'flow' ? '' : icon('calendar')}<span>${values[selected]}</span>${icon('chevron-down')}
     <select aria-label="${label}" data-lp-unit="${key}">${Object.entries(values)
       .map(([v, text]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${text}</option>`)
       .join('')}</select></label>`;
@@ -361,7 +340,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
           `<button type="button" data-lp="period" data-key="${key}" aria-pressed="${period === key}" title="${periods[key]}">${text}</button>`
       )
       .join('')}
-    <button data-lp="dates" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="lp-dates" aria-label="Semaine et dates au choix" class="${other ? 'lp-active' : ''}">${other ? short : ''}${icon('down')}</button>
+    <button data-lp="dates" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="lp-dates" aria-label="Semaine et dates au choix" class="${other ? 'lp-active' : ''}">${other ? short : ''}${icon('chevron-down')}</button>
     <div id="lp-dates" class="lp-picker" role="dialog" aria-label="Sélectionner la période" hidden></div></div>`;
   }
   function selectPeriod(key, dates = preset(key)) {
@@ -416,10 +395,10 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
             `<button data-lp="period" data-key="${k}" title="${periods[k]}" aria-pressed="${period === k && start === range.start && end === range.end}">${label}</button>`
         )
         .join('')}</div>
-      <div class="lp-month"><button data-step="-1" aria-label="Mois précédent" ${month <= '2001-01-01' ? 'disabled' : ''}>${icon('right')}</button>
+      <div class="lp-month"><button data-step="-1" aria-label="Mois précédent" ${month <= '2001-01-01' ? 'disabled' : ''}>${icon('chevron-right')}</button>
       <select aria-label="Mois de la sélection" name="month">${Array.from({ length: year === base.getUTCFullYear() ? base.getUTCMonth() + 1 : 12 }, (_, i) => option(i + 1, monthName.format(Date.UTC(year, i, 1)), m === i + 1)).join('')}</select>
       <select aria-label="Année de la sélection" name="year">${Array.from({ length: base.getUTCFullYear() - 2000 }, (_, i) => option(2001 + i, 2001 + i, year === 2001 + i)).join('')}</select>
-      <button data-step="1" aria-label="Mois suivant" ${last ? 'disabled' : ''}>${icon('right')}</button></div>
+      <button data-step="1" aria-label="Mois suivant" ${last ? 'disabled' : ''}>${icon('chevron-right')}</button></div>
       <div class="lp-days">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d) => '<small>' + d + '</small>').join('')}${'<i></i>'.repeat(offset)}
       ${Array.from({ length: days }, (_, i) => {
         const date = shift(month, i);
@@ -507,7 +486,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
     body.innerHTML = `<header class="lp-title">
      <div><h1>Vue des performances</h1>
      <p><button data-lp="demo">Données de démonstration</button> · ${rangeLabel(range)}${selected ? ' · ' + esc(selected.name) : ''}</p></div>
-     <div class="lp-actions"><button data-lp="csv">${icon('download')}Exporter</button><button data-lp="filters">${icon('plus')}Filtres</button></div>
+     <div class="lp-actions"><button data-lp="csv">${icon('file-down')}Exporter</button><button data-lp="filters">${icon('plus')}Filtres</button></div>
      </header>
      <div class="lp-metrics">${Object.keys(definitions).map(kpi).join('')}</div>
      <div class="lp-upper">${panel('comparison', 'Bilan financier')}${volume()}</div>
@@ -793,7 +772,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
   }
 
   function open(title, html) {
-    dialog.innerHTML = `<header><h2 id="lp-title">${esc(title)}</h2><button data-lp="close" aria-label="Fermer">×</button></header>${html}`;
+    dialog.innerHTML = `<header><h2 id="lp-title">${esc(title)}</h2><button data-lp="close" aria-label="Fermer">${icon('close')}</button></header>${html}`;
     dialog.showModal();
   }
   const row = (name, value) => `<div class="lp-row"><span>${esc(name)}</span><b>${esc(value)}</b></div>`;
@@ -892,7 +871,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
         })
           .map(
             ([id, name]) =>
-              `<button class="lp-choice" data-lp="switch" data-design="${id}" aria-pressed="${id === 'performance'}">${name}${icon('right')}</button>`
+              `<button class="lp-choice" data-lp="switch" data-design="${id}" aria-pressed="${id === 'performance'}">${name}${icon('chevron-right')}</button>`
           )
           .join('')
       );
@@ -966,7 +945,7 @@ window.shopwayPerformance = function ({ request, esc, setContent, selectDesign, 
         .join('');
       open(
         name,
-        `<p>${info}</p>${values}<p>La variation compare ces deux périodes. Clique sur le mini-graphique pour consulter les valeurs par intervalle.</p><div class="lp-actions"><button data-lp="csv">${icon('download')}Exporter</button><button data-lp="switch" data-design="statistics">Vue détaillée</button></div>`
+        `<p>${info}</p>${values}<p>La variation compare ces deux périodes. Clique sur le mini-graphique pour consulter les valeurs par intervalle.</p><div class="lp-actions"><button data-lp="csv">${icon('file-down')}Exporter</button><button data-lp="switch" data-design="statistics">Vue détaillée</button></div>`
       );
     }
     if (lp === 'demo')

@@ -1,7 +1,5 @@
 'use strict';
 window.shopwayAccount = (() => {
-  const glyph = (k) =>
-    `<svg aria-hidden="true" class="ac-icon" viewBox="0 0 256 256"><use href="#sw-${k}"/></svg>`;
   const groups = [
     [
       'Organisation',
@@ -84,34 +82,20 @@ window.shopwayAccount = (() => {
     ['settings', 'Paramètres', 'Boutique'],
     ...groups.flatMap(([label, , rows]) => rows.map(([id, text]) => [id, text, label])),
   ];
-  const navPaths = {
-    media:
-      '<rect x="3" y="3" width="18" height="14" rx="3.5"/><path d="m4 14 4.5-4.5a1.5 1.5 0 0 1 2.1 0l6.9 7M4 21h10m4 0h2"/><circle cx="16" cy="8" r="1"/>',
-    tag: '<path d="M4 11.6 12 3.7a3 3 0 0 1 2.1-.9h4.2a3 3 0 0 1 3 3V10a3 3 0 0 1-.9 2.1L12.5 20a3 3 0 0 1-4.3 0L4 15.9a3 3 0 0 1 0-4.3Z"/><circle cx="16.5" cy="7.5" r="1"/>',
-    stats: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 13h4l2.5-5 5 9 2.5-6h4"/>',
-    sales: '<path d="m3 7 8-4a2 2 0 0 1 2 0l8 4v2H3ZM6 9v8m4-8v8m4-8v8m4-8v8M4 17h16M2.5 21h19"/>',
-    tools:
-      '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M14 17.5h7M17.5 14v7"/>',
-    panel: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 7v10"/>',
-  };
   function sidebar(icon) {
-    const mark = (name) =>
-      navPaths[name]
-        ? `<svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24">${navPaths[name]}</svg>`
-        : icon(name);
     const sections = groups.map(
       ([label, symbol, rows]) => `
       ${symbol === 'tag' ? '<span class="ac-section">Commerce</span>' : ''}
       <details name="shopway-navigation">
-        <summary aria-label="${label}">${mark(symbol)}<span>${label}</span>${icon('chevron-down', 'ac-caret')}</summary>
+        <summary aria-label="${label}">${icon(symbol)}<span>${label}</span>${icon('chevron-down', 'ac-caret')}</summary>
         <div>${rows.map(item).join('')}</div>
       </details>`
     );
     return `<aside class="ws-sidebar ac-side" id="ws-sidebar" aria-label="Navigation Shopway">
     <div class="ws-sidebar-head">
       <button type="button" class="ws-brand" data-nav="home" aria-label="Accueil Shopway"><span class="ws-brand-mark"></span>Shopway</button>
-      <button type="button" class="ac-collapse" aria-label="Réduire le menu" aria-controls="ac-menu" aria-expanded="true">${mark('panel')}</button>
-      <button type="button" class="ws-icon-button ws-drawer-close" data-action="close-drawer" aria-label="Fermer le menu">${icon('plus')}</button>
+      <button type="button" class="ac-collapse" aria-label="Réduire le menu" aria-controls="ac-menu" aria-expanded="true">${icon('panel')}</button>
+      <button type="button" class="ws-icon-button ws-drawer-close" data-action="close-drawer" aria-label="Fermer le menu">${icon('panel')}</button>
     </div>
     <button type="button" class="ac-search" data-ac-search aria-label="Rechercher dans Shopway">${icon('search')}<span>Rechercher</span><kbd>⌘K</kbd></button>
     <nav class="ws-nav" id="ac-menu">
@@ -119,7 +103,7 @@ window.shopwayAccount = (() => {
       ${sections.join('')}
     </nav>
     <div class="ws-sidebar-foot ac-foot">
-      <button type="button" class="ac-pref" data-nav="settings" aria-label="Paramètres">${glyph('setting')}<span>Paramètres</span></button>
+      <button type="button" class="ac-pref" data-nav="settings" aria-label="Paramètres">${icon('settings')}<span>Paramètres</span></button>
       <button type="button" class="ac-owner" data-nav="account" aria-label="Mon compte"><span class="ac-photo" data-ac-photo></span><span data-ac-label>Mon compte</span></button>
     </div>
    </aside><div class="ws-drawer-scrim" data-action="close-drawer"></div>`;
@@ -135,6 +119,10 @@ window.shopwayAccount = (() => {
       summary.parentElement.open = true;
     } else if (!toggle.contains(event.target)) return;
     const compact = shell.toggleAttribute('data-compact');
+    if (!compact && !summary) {
+      const current = side.querySelector('details:has([aria-current="page"])');
+      if (current) current.open = true;
+    }
     toggle.setAttribute('aria-expanded', String(!compact));
     toggle.setAttribute('aria-label', compact ? 'Développer le menu' : 'Réduire le menu');
     for (const row of side.querySelectorAll('[aria-label]:not(.ws-brand)')) {
@@ -143,15 +131,18 @@ window.shopwayAccount = (() => {
     }
   }
   function revealGroup(event) {
-    if (event.target.open && event.target.matches('details')) {
-      event.target.scrollIntoView({ block: 'nearest' });
-    }
+    const group = event.target;
+    if (!group.open || !group.matches('details')) return;
+    if (event.type === 'transitionend' && event.propertyName !== 'grid-template-rows') return;
+    const smooth = matchMedia('(prefers-reduced-motion: no-preference)').matches;
+    group.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: smooth ? 'smooth' : 'instant' });
   }
   function active(page, tab) {
     const side = document.querySelector('.ac-side');
     if (!side) return;
     side.addEventListener('click', toggleMenu);
     side.addEventListener('toggle', revealGroup, true);
+    side.addEventListener('transitionend', revealGroup);
     const dest = page === 'studio' && studio.includes(tab) ? tab : page;
     for (const node of side.querySelectorAll('.ws-nav-item')) {
       const selected = (node.dataset.nav || node.dataset.studioTo) === dest;
@@ -263,7 +254,7 @@ window.shopwayAccount = (() => {
            const photo =
              state().portraits.find((r) => r.avatar === p.id)?.image ||
              (['lio', 'chanel'].includes(p.id) ? '/public/assets/shopway/' + p.id + '.svg' : '');
-           return `<section><span class="ac-photo">${photo ? '<img alt="" src="' + esc(photo) + '">' : esc(p.name[0])}</span><div><b>${esc(p.name)}</b><p>${esc(p.niche)}</p></div><button data-ac-person="${esc(p.id)}">Gérer ${glyph('chevron')}</button></section>`;
+           return `<section><span class="ac-photo">${photo ? '<img alt="" src="' + esc(photo) + '">' : esc(p.name[0])}</span><div><b>${esc(p.name)}</b><p>${esc(p.niche)}</p></div><button data-ac-person="${esc(p.id)}">Gérer ${icon('chevron-right')}</button></section>`;
          })
          .join('')}
        <button class="ac-theme" data-ac-theme>${icon('moon')} Changer de thème</button>
@@ -320,15 +311,15 @@ window.shopwayAccount = (() => {
        <input aria-label="Fin de période" data-stat="end" type="date" min="2000-01-01" max="${d.today.day}" value="${end}">
        <select aria-label="Filtrer par profil" data-stat="who">${opts([['', 'Tous les profils'], ...d.avatars.map((a) => [a.id, a.name])], stats.who)}</select></div>
        <section class="ac-chart"><div class="ac-line"><b>${label}</b><strong>${total}</strong></div>
-       ${total ? `<div class="ac-bars">${days.map((day, i) => `<div title="${day} · ${values[i]}" aria-label="${day} · ${values[i]}"><b>${values[i] || ''}</b><i style="height:${Math.round((92 * values[i]) / top)}px"></i><small>${stats.period < 15 || i % 5 === 0 ? day.slice(-2) : ''}</small></div>`).join('')}</div>` : `<div class="ac-null"><b>Aucune activité sur cette période</b><button ${attr(stats.metric === 'saved' ? 'board' : stats.metric === 'created' ? 'ideas' : 'today')}>${stats.metric === 'saved' ? 'Ajouter une vidéo' : stats.metric === 'created' ? 'Ouvrir les idées' : 'Voir mes tâches'} ${glyph('chevron')}</button></div>`}
+       ${total ? `<div class="ac-bars">${days.map((day, i) => `<div title="${day} · ${values[i]}" aria-label="${day} · ${values[i]}"><b>${values[i] || ''}</b><i style="height:${Math.round((92 * values[i]) / top)}px"></i><small>${stats.period < 15 || i % 5 === 0 ? day.slice(-2) : ''}</small></div>`).join('')}</div>` : `<div class="ac-null"><b>Aucune activité sur cette période</b><button ${attr(stats.metric === 'saved' ? 'board' : stats.metric === 'created' ? 'ideas' : 'today')}>${stats.metric === 'saved' ? 'Ajouter une vidéo' : stats.metric === 'created' ? 'Ouvrir les idées' : 'Voir mes tâches'} ${icon('chevron-right')}</button></div>`}
        <small>${days[0].split('-').reverse().join('/')} – ${end.split('-').reverse().join('/')}</small></section>`;
     }
     function home() {
       const d = state(),
         a = owner();
       const social = `<div class="ac-net">${['videos-block-tiktok', 'instagram', 'youtube'].map((n) => `<img alt="" src="/public/assets/social/${n}.png">`).join('')}</div>`;
-      const mini = `<div class="ac-demo"><span class="ac-photo" data-ac-photo></span><span>${glyph('people')} ${d.competitors.length}</span><span>${glyph('media')} ${d.tracking.items.length}</span></div>`;
-      const colors = `<div class="ac-colors"><span>${glyph('grid')} Tableau</span><span>${icon('book')} Script</span><i></i><i></i><i></i><i></i></div>`;
+      const mini = `<div class="ac-demo"><span class="ac-photo" data-ac-photo></span><span>${icon('users')} ${d.competitors.length}</span><span>${icon('media')} ${d.tracking.items.length}</span></div>`;
+      const colors = `<div class="ac-colors"><span>${icon('grid')} Tableau</span><span>${icon('book')} Script</span><i></i><i></i><i></i><i></i></div>`;
       const tiles = [
         [
           'tracking',
@@ -362,7 +353,7 @@ window.shopwayAccount = (() => {
       return `<div class="ac-page ac-home">
         <h1>${a.name === 'Moi' ? 'Bienvenue sur Shopway' : 'Bonjour, ' + esc(a.name)}</h1>
         <form class="ac-prompt"><button type="button" data-studio-to="board" aria-label="Ouvrir le tableau">${icon('plus')}</button><input required aria-label="Rechercher ou ajouter une vidéo" placeholder="Colle un lien vidéo ou cherche un outil…"><button aria-label="Continuer">${icon('arrow-up-right')}</button></form>
-        <div class="ac-line"><h2>À suivre</h2><div><button data-slide="-1" aria-label="Précédent">${glyph('chevron')}</button><button data-slide="1" aria-label="Suivant">${glyph('chevron')}</button></div></div>
+        <div class="ac-line"><h2>À suivre</h2><div><button data-slide="-1" aria-label="Précédent">${icon('chevron-right')}</button><button data-slide="1" aria-label="Suivant">${icon('chevron-right')}</button></div></div>
         <div class="ac-tiles">${tiles.map(([id, title, copy, cta, art]) => `<article><div class="ac-art">${art}</div><b>${title}</b><p>${copy}</p><button ${attr(id)}>${cta}</button></article>`).join('')}</div>
         <div class="ac-insights">${chart()}</div>
       </div>`;

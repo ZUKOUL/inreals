@@ -92,15 +92,6 @@
     inset 0 1px 1px #ffffff20, inset 0 0 0 1px #ffffff08, inset 0 1px 8px #ffffff08,
     inset 0 -2px 6px #ffffff06, 0 1px 2px #0002;
 }
-.ac-icon {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  fill: currentColor;
-  stroke: none;
-  vertical-align: middle;
-}
 .ac-side button,
 .ac-page button,
 .ac-find button,
@@ -136,16 +127,15 @@
   width: 16px;
   height: 22px;
 }
-.ws-app .ac-side :is(.ws-icon, .ac-icon) {
+.ws-app .ac-side .ws-icon {
   flex: none;
   width: 18px;
   height: 18px;
   color: var(--side-icon);
   stroke-width: 2;
 }
-.ws-app .ac-side .ac-icon {
-  stroke: currentColor;
-  stroke-width: 6;
+.ac-side .ws-drawer-close .ws-icon {
+  rotate: none;
 }
 .ws-app .ac-side :is(.ac-collapse, .ws-drawer-close) {
   width: 32px;
@@ -182,7 +172,7 @@
   background: var(--side-key);
 }
 .ws-app .ac-side .ws-nav {
-  gap: 1px;
+  gap: 3px;
   padding: 0 12px 12px;
   scrollbar-width: none;
   overflow: auto;
@@ -241,7 +231,18 @@
   white-space: nowrap;
 }
 .ac-side details > div {
-  padding: 1px 0 5px 27px;
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 4px;
+  min-height: 0;
+  overflow: clip;
+  padding-left: 27px;
+}
+.ac-side details .ws-nav-item:first-child {
+  margin-top: 8px;
+}
+.ac-side details .ws-nav-item:last-child {
+  margin-bottom: 5px;
 }
 .ws-app .ac-side details .ws-nav-item {
   min-height: calc(var(--side-row) - 2px);
@@ -252,27 +253,57 @@
   background: var(--side-over);
   color: var(--ac-fg);
 }
-.ws-app .ac-side :is(.ws-nav-item.is-active, .ac-pref.is-active, details:has(.is-active) summary) {
+.ws-app .ac-side :is(.ws-nav-item, .ac-pref)[aria-current='page'] {
   color: var(--ac-fg);
   font-weight: 600;
-}
-.ws-app
-  .ac-side
-  :is(.ws-nav > .ws-nav-item.is-active, .ac-pref.is-active, details:has(.is-active) summary) {
   background: var(--side-raised);
   box-shadow: var(--side-rim);
 }
-.ws-app
-  .ac-side
-  :is(
-    .ws-nav-item.is-active,
-    .ac-pref.is-active,
-    details:has(.is-active) summary,
-    button:hover,
-    summary:hover
-  )
-  :is(.ws-icon, .ac-icon) {
+.ws-app .ac-side :is([aria-current='page'], button:hover, summary:hover) .ws-icon {
   color: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ws-app .ac-side :is(button, summary) {
+    transition:
+      background-color 180ms ease,
+      box-shadow 200ms ease,
+      filter 180ms ease,
+      color 160ms ease;
+  }
+  .ws-app .ac-side .ws-icon {
+    transition:
+      transform 230ms cubic-bezier(0.26, 0.72, 0.24, 1),
+      opacity 150ms ease,
+      color 160ms ease;
+  }
+  /* The native disclosure still owns keyboard navigation and the open state. */
+  @supports selector(details::details-content) {
+    .ac-side details::details-content {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition:
+        grid-template-rows 250ms cubic-bezier(0.26, 0.72, 0.24, 1),
+        opacity 160ms ease,
+        content-visibility 250ms allow-discrete;
+    }
+    .ac-side details[open]::details-content {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      /* Make links focusable immediately, defer hiding only when closing. */
+      transition-property: grid-template-rows, opacity;
+    }
+    .ac-side details:not([open]) > div {
+      pointer-events: none;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Do not delay inherited visibility when focusing a freshly opened link. */
+  .ws-app .ac-side,
+  .ws-app .ac-side * {
+    transition: none !important;
+  }
 }
 .ac-side .ac-search:hover {
   color: var(--ac-fg);
@@ -326,6 +357,13 @@
   .ws-app[data-compact] .ac-side {
     --side-row: 36px;
   }
+  .ws-app[data-compact] .ac-side details:has([aria-current='page']) summary {
+    background: var(--side-raised);
+    box-shadow: var(--side-rim);
+  }
+  .ws-app[data-compact] .ac-side details:has([aria-current='page']) summary .ws-icon {
+    color: var(--ac-fg);
+  }
   .ws-app[data-compact]
     .ac-side
     :is(
@@ -340,11 +378,20 @@
     ) {
     display: none;
   }
-  .ws-app[data-compact]
-    .ac-side
-    :is(.ws-sidebar-head, .ac-search, .ws-nav-item, summary, .ac-pref, .ac-owner) {
-    justify-content: center;
-    padding: 0;
+  .ws-app[data-compact] .ac-side .ws-sidebar-head {
+    padding-left: 14px;
+  }
+  .ws-app[data-compact] .ac-side :is(.ac-search, .ws-nav-item, summary, .ac-pref, .ac-owner) {
+    padding-inline: 9px;
+  }
+}
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+  .ws-app[data-sidebar] .ac-side {
+    overflow: clip;
+    transition: width 230ms cubic-bezier(0.26, 0.72, 0.24, 1);
+  }
+  .ws-app[data-sidebar] > :is(.ws-workspace, .ws-rewards-frame) {
+    transition: margin-left 230ms cubic-bezier(0.26, 0.72, 0.24, 1);
   }
 }
 .ac-page button:hover,
@@ -571,7 +618,7 @@
   align-items: center;
   gap: 6px;
 }
-.ac-demo .ac-icon {
+.ac-demo .ws-icon {
   color: var(--ac-blue);
   width: 19px;
   height: 19px;
@@ -745,9 +792,6 @@
   }
   .ws-app[data-sidebar]:not(.is-drawer-open) .ac-side {
     visibility: hidden;
-    transition:
-      translate 170ms ease,
-      visibility 170ms;
   }
   .ws-app[data-sidebar]:not([data-desk]):not([data-statistics]) .ws-topbar {
     padding: 0 14px;

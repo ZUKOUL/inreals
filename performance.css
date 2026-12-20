@@ -175,8 +175,7 @@
   color: var(--lp-text);
 }
 .ws-app[data-performance] .lp-bar button:is([data-lp='search'], [data-lp='events']),
-.ws-app[data-performance][data-sidebar] .ws-topbar button[data-action='toggle-theme'],
-.ws-app[data-performance] .ws-topbar .ws-menu-button {
+.ws-app[data-performance][data-sidebar] .ws-topbar button[data-action='toggle-theme'] {
   width: 32px;
   height: 32px;
   min-height: 32px;
@@ -195,6 +194,11 @@
 .ws-app[data-performance] .ws-topbar button[data-action='toggle-theme'] .ws-icon {
   width: 15px;
   height: 15px;
+}
+.ws-app[data-performance] .ws-topbar .ws-menu-button {
+  color: var(--lp-text);
+  border-color: var(--lp-rule);
+  background-color: var(--lp-raised);
 }
 .ws-app[data-performance] .lp-bar button[data-lp='search'] {
   justify-content: flex-start;

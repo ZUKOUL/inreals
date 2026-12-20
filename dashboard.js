@@ -22,23 +22,10 @@ window.shopwayStatistics = function ({ request, icon, esc, setContent, toast, se
   const green = 'var(--swa-green)',
     red = 'var(--swa-red)',
     blue = 'var(--swa-blue)';
-  const paths = {
-    export: 'M12 15V3m-4 4 4-4 4 4M4 13v4a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4',
-    pencil: 'M15 5l4 4M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z',
-    megaphone: 'M4 9H2v6h4l12 4V5L6 9H4zm2 0v6m1 1 1 4h3l-1-4m11-7v6',
-    reports: 'M3 3h3v18H3zM11 12h3v9h-3zM19 7h3v14h-3z',
-    right: 'M5 12h14m-6-6 6 6-6 6',
-    close: 'M6 6l12 12M6 18 18 6',
-    up: 'M5 15l7-7 7 7',
-  };
-  const glyph = (k) =>
-    paths[k]
-      ? `<svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`
-      : icon(k);
   const btn = (action, body, cls = '', attrs = '') =>
     `<button type="button" class="${cls}" data-stat="${action}" ${attrs}>${body}</button>`;
   const tool = (action, name, label) =>
-    btn(action, glyph(name), 'swa-tool', `aria-label="${esc(label)}" title="${esc(label)}"`);
+    btn(action, icon(name), 'swa-tool', `aria-label="${esc(label)}" title="${esc(label)}"`);
   const options = (rows, value) =>
     Object.entries(rows)
       .map(
@@ -46,7 +33,7 @@ window.shopwayStatistics = function ({ request, icon, esc, setContent, toast, se
       )
       .join('');
   const select = (key, label, rows, value, ic = '', cls = '') =>
-    `<label class="swa-choice ${cls}">${ic ? glyph(ic) : ''}<span>${esc(rows[value])}</span>${glyph('chevron-down')}<select data-field="${key}" aria-label="${label}">${options(rows, value)}</select></label>`;
+    `<label class="swa-choice ${cls}">${ic ? icon(ic) : ''}<span>${esc(rows[value])}</span>${icon('chevron-down')}<select data-field="${key}" aria-label="${label}">${options(rows, value)}</select></label>`;
   const periods = {
     today: "Aujourd'hui",
     yesterday: 'Hier',
@@ -204,7 +191,7 @@ window.shopwayStatistics = function ({ request, icon, esc, setContent, toast, se
         .join('')}</nav>
       <div class="swa-bar"><div class="swa-period">${select('period', 'Période', periods, preset)}${btn('dates', icon('calendar') + fmt(start) + (start !== end ? ' – ' + fmt(end) : ''), 'swa-dates', 'aria-label="Choisir les dates"')}</div>
       ${select('product', 'Produit', products, product, 'cube', 'swa-products')}<div class="swa-spacer"></div>
-      ${btn('reports', glyph('reports') + '<span>Voir les rapports</span>', 'swa-report', 'aria-label="Voir les rapports"')}<i></i>${btn('edit', glyph('pencil'), 'swa-edit', 'aria-label="Personnaliser le dashboard" title="Personnaliser le dashboard"')}</div>`;
+      ${btn('reports', icon('reports') + '<span>Voir les rapports</span>', 'swa-report', 'aria-label="Voir les rapports"')}<i></i>${btn('edit', icon('pencil'), 'swa-edit', 'aria-label="Personnaliser le dashboard" title="Personnaliser le dashboard"')}</div>`;
     const nav = $('.swa-tabs'),
       active = nav.querySelector('[aria-pressed=true]');
     if (active.offsetLeft + active.offsetWidth > nav.clientWidth) nav.scrollLeft = active.offsetLeft - 30;
@@ -254,10 +241,10 @@ window.shopwayStatistics = function ({ request, icon, esc, setContent, toast, se
     const row = (k, ic, name, value, detail) =>
       btn(
         'detail:' + k,
-        `<i>${glyph(ic)}</i><span>${name}<small>${detail}</small></span><b>${value}</b>`,
+        `<i>${icon(ic)}</i><span>${name}<small>${detail}</small></span><b>${value}</b>`,
         'swa-cash'
       );
-    return `<div class="swa-flows">${row('gross', 'credit-card', 'Paiements', money(t.gross), t.orders + ' paiement' + (t.orders > 1 ? 's' : ''))}${row('card', 'wallet', 'Dépenses par carte', money(t.card), 'Simulation')}${row('ads', 'megaphone', 'Publicités', money(t.ads), 'Simulation')}${t.refunds ? row('refunds', 'receipt', 'Remboursements', money(t.refunds), t.returns + ' paiement' + (t.returns > 1 ? 's' : '')) : ''}</div>${btn('activity', "Voir l'activité" + glyph('right'), 'swa-more')}`;
+    return `<div class="swa-flows">${row('gross', 'credit-card', 'Paiements', money(t.gross), t.orders + ' paiement' + (t.orders > 1 ? 's' : ''))}${row('card', 'wallet', 'Dépenses par carte', money(t.card), 'Simulation')}${row('ads', 'megaphone', 'Publicités', money(t.ads), 'Simulation')}${t.refunds ? row('refunds', 'receipt', 'Remboursements', money(t.refunds), t.returns + ' paiement' + (t.returns > 1 ? 's' : '')) : ''}</div>${btn('activity', "Voir l'activité" + icon('right'), 'swa-more')}`;
   }
   const empty = (msg) => `<div class="swa-empty">${msg || 'Aucune donnée disponible'}</div>`;
   function breakdown(k) {
@@ -314,7 +301,7 @@ window.shopwayStatistics = function ({ request, icon, esc, setContent, toast, se
             ? breakdown(k)
             : `<strong>${format(metric, data.totals[metric])}</strong><div class="swa-chart" data-chart="${metric}" tabindex="0" role="group" aria-label="${tiles[k]} · utiliser les flèches pour lire les valeurs"></div>${k === 'profit' ? '<div class="swa-legend">' + income() + '</div>' : ''}`;
     return `<article class="swa-card ${index === 0 ? 'swa-wide' : ''}" data-tile="${k}">
-      <header>${btn('detail:' + k, tiles[k] + (k === 'events' ? '<i class="swa-led"></i>' : ''), 'swa-title', 'title="' + esc(info[k]) + '"')}${action}${tool('csv:' + k, 'export', 'Exporter · ' + tiles[k])}</header>${content}</article>`;
+      <header>${btn('detail:' + k, tiles[k] + (k === 'events' ? '<i class="swa-led"></i>' : ''), 'swa-title', 'title="' + esc(info[k]) + '"')}${action}${tool('csv:' + k, 'upload', 'Exporter · ' + tiles[k])}</header>${content}</article>`;
   }
   function paint() {
     resize.disconnect();
@@ -679,7 +666,7 @@ window.shopwayStatistics = function ({ request, icon, esc, setContent, toast, se
   function reports() {
     modal(
       'Rapports',
-      `<p>${caption()}</p><div class="swa-reports">${['all', ...new Set([...views[tab], ...Object.keys(tiles)])].map((k) => btn('detail:' + k, (tiles[k] || 'Rapport complet') + glyph('right'))).join('')}</div>`
+      `<p>${caption()}</p><div class="swa-reports">${['all', ...new Set([...views[tab], ...Object.keys(tiles)])].map((k) => btn('detail:' + k, (tiles[k] || 'Rapport complet') + icon('right'))).join('')}</div>`
     );
   }
   function activity(live) {

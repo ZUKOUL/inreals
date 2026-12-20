@@ -239,6 +239,10 @@
     `;
   }
 
+  function menuButton() {
+    return `<button class="ws-icon-button ws-menu-button" type="button" data-action="open-drawer" aria-label="${localCreator ? 'Ouvrir le menu' : 'Open navigation'}" aria-controls="ws-sidebar" aria-expanded="false">${icon('chevron-left')}</button>`;
+  }
+
   function shell(variant = 'shopway') {
     if (variant === 'usage') return usageShell();
     if (variant === 'rewards') return rewardsShell();
@@ -246,7 +250,7 @@
       ${sidebar()}
       <section class="ws-workspace">
         <header class="ws-topbar">
-          <button class="ws-icon-button ws-menu-button" type="button" data-action="open-drawer" aria-label="Open navigation" aria-expanded="false">${icon('layout')}</button>
+          ${menuButton()}
           <div class="dk-date"></div>
           <label class="ws-global-search">${icon('search')}<input type="search" data-global-search placeholder="Search products, orders and customers" aria-label="Search workspace"><kbd>⌘ K</kbd></label>
           <div class="ws-top-actions">
@@ -275,7 +279,7 @@
       ${localCreator?sidebar():''}
       <section class="ws-rewards-frame">
         <header class="ws-rewards-appbar">
-          ${localCreator?`<button class="ws-icon-button ws-menu-button" type="button" data-action="open-drawer" aria-label="Open navigation" aria-expanded="false">${icon('layout')}</button>`:''}
+          ${localCreator ? menuButton() : ''}
           <button type="button" class="ws-rewards-brand" data-nav="dashboard" aria-label="Open Content Rewards dashboard"><span class="ws-rewards-brand-mark">✣</span><span>Content Rewards</span></button>
           <div class="ws-rewards-appbar-actions"><button type="button" class="ws-rewards-icon-button" data-action="rewards-link" aria-label="Copy dashboard link">${icon('link-external')}</button><button type="button" class="ws-rewards-icon-button" data-action="notifications" aria-label="Notifications">${icon('bell')}</button><button type="button" class="ws-rewards-design-trigger" data-action="dashboard-design-menu" aria-haspopup="menu" aria-expanded="false"><span data-dashboard-design-label>Content Rewards</span>${icon('chevron-down')}</button></div>
           <div class="ws-dashboard-design-menu ws-rewards-design-menu" data-dashboard-design-menu hidden role="menu">${dashboardDesignMenuMarkup()}</div>
@@ -373,13 +377,20 @@
   }
 
   function openDrawer() {
+    if (localCreator) window.shopwayAccount.active(app.page, creatorUI.tab());
     $('.ws-app')?.classList.add('is-drawer-open');
     $('.ws-menu-button')?.setAttribute('aria-expanded', 'true');
+    const current = $('.ws-sidebar .ws-nav-item[aria-current="page"]');
+    (current?.closest('details') || current)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    (current || $('.ws-drawer-close'))?.focus({ preventScroll: true });
   }
 
   function closeDrawer() {
-    $('.ws-app')?.classList.remove('is-drawer-open');
+    const shell = $('.ws-app.is-drawer-open');
+    if (!shell) return;
+    shell.classList.remove('is-drawer-open');
     $('.ws-menu-button')?.setAttribute('aria-expanded', 'false');
+    $('.ws-menu-button')?.focus({ preventScroll: true });
   }
 
   function queryWith(path, parameters) {
@@ -901,7 +912,7 @@
     const token = ++app.routeToken;
     stopRewardsLiveTicker();
     if (app.dashboardDesign === 'performance') {
-      app.chartCleanup = window.shopwayPerformance({request, esc, setContent, selectDesign, searchMenu});
+      app.chartCleanup = window.shopwayPerformance({request, esc, setContent, selectDesign, searchMenu, icon});
       return;
     }
     if (app.dashboardDesign === 'statistics') {

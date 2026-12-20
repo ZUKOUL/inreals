@@ -231,7 +231,7 @@ window.shopwayDesk = function({tracking,library,api,request,esc,icon,app,toast,n
     const draft=drawerTab==='log'?null:dialog.querySelector(`[data-dk-form="${drawerTab==='comments'?'comment':'step'}"] input`)?.value;
     dialog.innerHTML=`<header>
       ${tool('close','plus','Fermer')}
-      ${!t.locked?cmd('edit','<svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4"/></svg>','','dk-tool','aria-label="Modifier" title="Modifier"'):''}
+      ${!t.locked?tool('edit','pencil','Modifier'):''}
       ${tool('bundle','download','Tout télécharger')}
       <details class="dk-options"><summary aria-label="Options">${icon('more')}</summary><div>
       ${editable?cmd('action',t.locked?'Déverrouiller':'Verrouiller',t.locked?'unlock':'lock'):''}

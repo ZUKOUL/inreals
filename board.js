@@ -52,28 +52,8 @@ window.shopwayBoard = function ({
       JSON.stringify({ x, y, z, chosen, panel: panel === 'detail' ? panel : '', section })
     );
   }
-  const tools = {
-    note: 'M15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10l6-6V5a2 2 0 0 0-2-2h-4Zm0 18v-6h6M7 8h10M7 12h5',
-    stack: 'm12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5',
-    spark: 'm10 4 2.4 6.6L19 13l-6.6 2.4L10 22l-2.4-6.6L1 13l6.6-2.4L10 4ZM19 2v6m-3-3h6',
-    fit: 'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5',
-    expand: 'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5M4 4l6 6m4 4 6 6M4 20l6-6m4-4 6-6',
-    copy: 'M5 15H3V3h12v2M8 8h13v13H8z',
-    play: 'M7 4v16l13-8Z',
-    close: 'M6 6l12 12M6 18 18 6',
-    minus: 'M5 12h14',
-    check: 'm5 12 4 4L19 6',
-    upload: 'M4 15v5h16v-5M12 16V4m-5 5 5-5 5 5',
-    arrow: 'M12 20V4m-7 7 7-7 7 7',
-    dots: 'M4 6h16M4 12h16M4 18h16',
-    link: 'm10 14 4-4m-5-1 4-4a4.25 4.25 0 0 1 6 6l-4 4m0 0-4 4a4.25 4.25 0 0 1-6-6l4-4',
-  };
-  const svg = (k) =>
-    tools[k]
-      ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${tools[k]}"/></svg>`
-      : icon(k);
   const btn = (act, text, symbol = '', v = '', cls = '', title = '') =>
-    `<button type="button" class="${cls}" data-b="${act}" data-v="${esc(String(v))}" ${title ? 'title="' + esc(title) + '" aria-label="' + esc(title) + '"' : ''}>${symbol ? svg(symbol) : ''}${esc(text)}</button>`;
+    `<button type="button" class="${cls}" data-b="${act}" data-v="${esc(String(v))}" ${title ? 'title="' + esc(title) + '" aria-label="' + esc(title) + '"' : ''}>${symbol ? icon(symbol) : ''}${esc(text)}</button>`;
   const img = (s, frame) =>
     s
       ? `<img draggable="false" loading="lazy" referrerpolicy="no-referrer" alt="" src="${esc(s)}">`
@@ -110,8 +90,8 @@ window.shopwayBoard = function ({
     return `<section class="swb" aria-label="Tableau de ${esc(current().name)}">
      <div class="swb-canvas" tabindex="0" aria-label="Tableau déplaçable. Utilise les flèches pour déplacer une sélection.">
        <div class="swb-world"></div><svg class="swb-links" aria-hidden="true"></svg>
-       <div class="swb-empty"><div class="swb-symbol">${svg('stack')}</div><h2>Ton tableau de ${esc(current().name)}</h2>
-       <form data-b-url>${svg('link')}<input name="url" aria-label="Lien vidéo" placeholder="Colle un lien vidéo…" required> <button type="submit" aria-label="Ajouter le lien">${svg('arrow')}</button></form>
+       <div class="swb-empty"><div class="swb-symbol">${icon('stack')}</div><h2>Ton tableau de ${esc(current().name)}</h2>
+       <form data-b-url>${icon('link')}<input name="url" aria-label="Lien vidéo" placeholder="Colle un lien vidéo…" required> <button type="submit" aria-label="Ajouter le lien">${icon('arrow')}</button></form>
        <div>${btn('browse', 'Ma bibliothèque', 'stack')}${btn('file', 'Importer', 'upload')}</div></div>
        <div class="swb-strip">${btn('add', 'Ajouter', 'plus', '', 'swb-main')}${btn('browse', '', 'stack', '', '', 'Bibliothèque et Tracking')}${btn('note', '', 'note', '', '', 'Ajouter une note')}</div>
        <div class="swb-zoom">${btn('out', '', 'minus', '', '', 'Réduire')}${btn('reset', '100 %', '', '', '', 'Taille réelle')}${btn('in', '', 'plus', '', '', 'Agrandir')}${btn('fit', '', 'fit', '', '', 'Tout afficher')}${btn('expand', '', 'expand', '', '', 'Agrandir le tableau')}</div>
@@ -131,7 +111,7 @@ window.shopwayBoard = function ({
     };
   }
   function cover(c) {
-    return `<span class="swb-image">${svg(c.note ? 'note' : 'play')}${img(c.thumb, c.frame)}
+    return `<span class="swb-image">${icon(c.note ? 'note' : 'play')}${img(c.thumb, c.frame)}
     <small>${esc(c.platform)}</small>${c.duration ? '<time>' + clock(c.duration) + '</time>' : ''}</span>`;
   }
   function renderCards() {
@@ -148,7 +128,7 @@ window.shopwayBoard = function ({
       [...clusters]
         .map(
           ([key, rows]) =>
-            `<div class="swb-cluster" data-cluster="${key}"><button type="button" data-pack="${key}">${svg('stack')}${esc(rows[0].label)} · ${rows.length}</button></div>`
+            `<div class="swb-cluster" data-cluster="${key}"><button type="button" data-pack="${key}">${icon('stack')}${esc(rows[0].label)} · ${rows.length}</button></div>`
         )
         .join('') +
       rows
@@ -156,9 +136,9 @@ window.shopwayBoard = function ({
           const c = enrich(row);
           return `<article class="swb-tile ${c.note ? 'swb-paper' : ''}" data-node="${c.id}">
         <button type="button" data-open-card="${c.id}" aria-label="${esc(c.title)}">
-         ${c.note ? '<span class="swb-jot">' + svg('note') + '<b>' + esc(c.title) + '</b><span>' + esc(c.note) + '</span></span>' : cover(c) + '<span class="swb-caption"><b>' + esc(c.title) + '</b><small>' + (c.analysed || c.replies ? svg('spark') : '') + esc([c.views != null ? amount(c.views) + ' vues' : '', c.format || '', !c.format && c.analysed ? 'Analysée' : ''].filter(Boolean).join(' · ') || c.platform) + '</small></span>'}
+         ${c.note ? '<span class="swb-jot">' + icon('note') + '<b>' + esc(c.title) + '</b><span>' + esc(c.note) + '</span></span>' : cover(c) + '<span class="swb-caption"><b>' + esc(c.title) + '</b><small>' + (c.analysed || c.replies ? icon('spark') : '') + esc([c.views != null ? amount(c.views) + ' vues' : '', c.format || '', !c.format && c.analysed ? 'Analysée' : ''].filter(Boolean).join(' · ') || c.platform) + '</small></span>'}
         </button>
-        <button type="button" data-mark="${c.id}" aria-label="Sélectionner ${esc(c.title)}">${svg('check')}</button>
+        <button type="button" data-mark="${c.id}" aria-label="Sélectionner ${esc(c.title)}">${icon('check')}</button>
       </article>`;
         })
         .join('');
@@ -335,7 +315,7 @@ window.shopwayBoard = function ({
             : u.panel === 'group'
               ? 'Nom du groupe'
               : 'Studio IA';
-    const top = `<header><b>${svg(u.panel === 'detail' ? 'spark' : 'stack')}${name}</b>${btn('close', '', 'close', '', '', 'Fermer le panneau')}</header>`;
+    const top = `<header><b>${icon(u.panel === 'detail' ? 'spark' : 'stack')}${name}</b>${btn('close', '', 'close', '', '', 'Fermer le panneau')}</header>`;
     let body = '';
     if (u.panel === 'browse') {
       const type =
@@ -457,7 +437,7 @@ window.shopwayBoard = function ({
     <small data-b-progress role="status" hidden></small>
     ${u.chosen.length > 1 ? '<small>L’analyse porte sur la première carte. L’écriture utilise les textes disponibles de la sélection.</small>' : ''}
     <div>${canAnalyse ? btn('analyse', a.summary ? 'Réanalyser' : 'Analyser', 'spark', '', 'swb-ai') : ''}${ready ? btn('draft', avatar() === 'self' ? 'Adapter à mon profil' : 'Adapter à ' + current().name, '', '', 'swb-main') : ''}</div>
-    <form data-b-ask><textarea aria-label="Question ou consigne" rows="2" maxlength="1200" placeholder="Pose une question ou précise le format…">${esc(u.input)}</textarea><button title="Poser la question" aria-label="Poser la question">${svg('arrow')}</button></form></div>`;
+    <form data-b-ask><textarea aria-label="Question ou consigne" rows="2" maxlength="1200" placeholder="Pose une question ou précise le format…">${esc(u.input)}</textarea><button title="Poser la question" aria-label="Poser la question">${icon('arrow')}</button></form></div>`;
   }
   async function processRun(who, run, resume = false) {
     if (busy.has(who)) throw Error('Une analyse est déjà en cours.');
