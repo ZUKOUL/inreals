@@ -202,6 +202,11 @@
   padding: 0 10px;
   gap: 4px;
 }
+@media (min-width: 901px) {
+  .ws-app[data-sidebar][data-performance]:not([data-compact]) .lp-bar button[data-lp='search'] {
+    display: none;
+  }
+}
 .ws-app[data-performance] .ws-topbar button:hover {
   filter: brightness(0.93);
 }
@@ -333,8 +338,11 @@
   justify-content: space-between;
   gap: 12px;
 }
-.lp-kpi:nth-child(2) {
-  --color: #e8ac4c;
+.lp-kpi[data-kpi='profit'] {
+  --color: #12ae5b;
+}
+[data-theme='dark'] .lp-kpi[data-kpi='profit'] {
+  --color: #38dc7d;
 }
 .lp-kpi:nth-child(3) {
   --color: #27b4eb;

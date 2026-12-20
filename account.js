@@ -5,7 +5,7 @@ window.shopwayAccount = (() => {
   const groups = [
     [
       'Organisation',
-      'grid',
+      'calendar',
       [
         ['today', 'Mes tâches'],
         ['overview', 'Vue d’ensemble'],
@@ -24,7 +24,7 @@ window.shopwayAccount = (() => {
     ],
     [
       'Veille',
-      'marketing',
+      'radar',
       [
         ['tracking', 'Tracking concurrents'],
         ['references', 'Références'],
@@ -33,7 +33,7 @@ window.shopwayAccount = (() => {
     ],
     [
       'Profils',
-      'people',
+      'users',
       [
         ['account', 'Mon compte'],
         ['avatars', 'Avatars IA'],
@@ -68,7 +68,7 @@ window.shopwayAccount = (() => {
     ],
     [
       'Outils',
-      'case',
+      'tools',
       [
         ['integrations', 'Intégrations'],
         ['admin-lab', 'Données de démo'],
@@ -77,35 +77,81 @@ window.shopwayAccount = (() => {
   ];
   const studio = ['board', 'library', 'ideas', 'shoot', 'scenes'];
   const attr = (id) => (studio.includes(id) ? `data-studio-to="${id}"` : `data-nav="${id}"`);
-  const item = ([id, text], symbol = '') =>
-    `<button type="button" class="ws-nav-item" ${attr(id)}>${symbol ? glyph(symbol) : ''}<span>${text}</span></button>`;
+  const item = ([id, text]) =>
+    `<button type="button" class="ws-nav-item" ${attr(id)}><span>${text}</span>${id === 'today' ? '<small class="ac-count" hidden></small>' : ''}</button>`;
   const links = [
     ['home', 'Accueil', 'Shopway'],
     ['settings', 'Paramètres', 'Boutique'],
     ...groups.flatMap(([label, , rows]) => rows.map(([id, text]) => [id, text, label])),
   ];
+  const navPaths = {
+    media:
+      '<rect x="3" y="3" width="18" height="14" rx="3.5"/><path d="m4 14 4.5-4.5a1.5 1.5 0 0 1 2.1 0l6.9 7M4 21h10m4 0h2"/><circle cx="16" cy="8" r="1"/>',
+    tag: '<path d="M4 11.6 12 3.7a3 3 0 0 1 2.1-.9h4.2a3 3 0 0 1 3 3V10a3 3 0 0 1-.9 2.1L12.5 20a3 3 0 0 1-4.3 0L4 15.9a3 3 0 0 1 0-4.3Z"/><circle cx="16.5" cy="7.5" r="1"/>',
+    stats: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 13h4l2.5-5 5 9 2.5-6h4"/>',
+    sales: '<path d="m3 7 8-4a2 2 0 0 1 2 0l8 4v2H3ZM6 9v8m4-8v8m4-8v8m4-8v8M4 17h16M2.5 21h19"/>',
+    tools:
+      '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M14 17.5h7M17.5 14v7"/>',
+    panel: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 7v10"/>',
+  };
   function sidebar(icon) {
+    const mark = (name) =>
+      navPaths[name]
+        ? `<svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24">${navPaths[name]}</svg>`
+        : icon(name);
+    const sections = groups.map(
+      ([label, symbol, rows]) => `
+      ${symbol === 'tag' ? '<span class="ac-section">Commerce</span>' : ''}
+      <details name="shopway-navigation">
+        <summary aria-label="${label}">${mark(symbol)}<span>${label}</span>${icon('chevron-down', 'ac-caret')}</summary>
+        <div>${rows.map(item).join('')}</div>
+      </details>`
+    );
     return `<aside class="ws-sidebar ac-side" id="ws-sidebar" aria-label="Navigation Shopway">
     <div class="ws-sidebar-head">
       <button type="button" class="ws-brand" data-nav="home" aria-label="Accueil Shopway"><span class="ws-brand-mark"></span>Shopway</button>
-      <button type="button" class="ac-search" data-ac-search aria-label="Rechercher dans Shopway">${icon('search')}<kbd>⌘K</kbd></button>
+      <button type="button" class="ac-collapse" aria-label="Réduire le menu" aria-controls="ac-menu" aria-expanded="true">${mark('panel')}</button>
       <button type="button" class="ws-icon-button ws-drawer-close" data-action="close-drawer" aria-label="Fermer le menu">${icon('plus')}</button>
     </div>
-    <nav class="ws-nav">${item(['home', 'Accueil'], 'house')}
-     ${groups.map(([label, mark, rows], i) => `${i === 4 ? '<hr>' : ''}<details name="shopway-navigation"><summary>${glyph(mark)}<span>${label}</span>${glyph('chevron')}</summary><div>${rows.map((r) => item(r)).join('')}</div></details>`).join('')}
+    <button type="button" class="ac-search" data-ac-search aria-label="Rechercher dans Shopway">${icon('search')}<span>Rechercher</span><kbd>⌘K</kbd></button>
+    <nav class="ws-nav" id="ac-menu">
+      <button type="button" class="ws-nav-item" data-nav="home" aria-label="Accueil">${icon('home')}<span>Accueil</span></button>
+      ${sections.join('')}
     </nav>
     <div class="ws-sidebar-foot ac-foot">
-      <button class="ac-pref" data-nav="settings">${glyph('setting')}Paramètres</button>
-      <button class="ac-new" data-studio-to="board">${icon('plus')} Créer du contenu ${glyph('chevron')}</button>
-      <button class="ac-owner" data-nav="account"><span class="ac-photo" data-ac-photo></span><span data-ac-label>Mon compte</span>${glyph('chevron')}</button>
-      <button class="ac-progress" data-nav="today"><span><i></i></span><b>Mes tâches</b></button>
-
+      <button type="button" class="ac-pref" data-nav="settings" aria-label="Paramètres">${glyph('setting')}<span>Paramètres</span></button>
+      <button type="button" class="ac-owner" data-nav="account" aria-label="Mon compte"><span class="ac-photo" data-ac-photo></span><span data-ac-label>Mon compte</span></button>
     </div>
    </aside><div class="ws-drawer-scrim" data-action="close-drawer"></div>`;
+  }
+  function toggleMenu(event) {
+    const side = event.currentTarget;
+    const toggle = side.querySelector('.ac-collapse');
+    const summary = event.target.closest('summary');
+    const shell = side.closest('.ws-app');
+    if (summary && shell.hasAttribute('data-compact') && toggle.offsetWidth) {
+      // Selecting a compact group should always reveal its links, even for the current page.
+      event.preventDefault();
+      summary.parentElement.open = true;
+    } else if (!toggle.contains(event.target)) return;
+    const compact = shell.toggleAttribute('data-compact');
+    toggle.setAttribute('aria-expanded', String(!compact));
+    toggle.setAttribute('aria-label', compact ? 'Développer le menu' : 'Réduire le menu');
+    for (const row of side.querySelectorAll('[aria-label]:not(.ws-brand)')) {
+      if (compact) row.title = row.getAttribute('aria-label');
+      else row.removeAttribute('title');
+    }
+  }
+  function revealGroup(event) {
+    if (event.target.open && event.target.matches('details')) {
+      event.target.scrollIntoView({ block: 'nearest' });
+    }
   }
   function active(page, tab) {
     const side = document.querySelector('.ac-side');
     if (!side) return;
+    side.addEventListener('click', toggleMenu);
+    side.addEventListener('toggle', revealGroup, true);
     const dest = page === 'studio' && studio.includes(tab) ? tab : page;
     for (const node of side.querySelectorAll('.ws-nav-item')) {
       const selected = (node.dataset.nav || node.dataset.studioTo) === dest;
@@ -128,7 +174,7 @@ window.shopwayAccount = (() => {
     const update = () => {
       const q = norm(field.value).trim();
       const aliases = {
-        board: 'dupliquer duplication refaire contenu prompt',
+        board: 'créer du contenu dupliquer duplication refaire contenu prompt',
         studio: 'traduire traduction transcription transcrire script',
         tracking: 'veille concurrence influenceurs spyder',
         today: 'calendrier planning',
@@ -187,9 +233,10 @@ window.shopwayAccount = (() => {
       active(app.page, library.mode);
       const { today, account } = state();
       el.querySelector('[data-ac-label]').textContent = me();
-      const prog = document.querySelector('.ac-progress');
-      prog.querySelector('i').style.width = (today.done / Math.max(1, today.tasks.length)) * 100 + '%';
-      prog.querySelector('b').textContent = today.done + '/' + today.tasks.length + ' tâches';
+      const count = document.querySelector('.ac-side .ac-count');
+      count.hidden = !today.tasks.length;
+      count.textContent = today.done + '/' + today.tasks.length;
+      count.setAttribute('aria-label', today.done + ' sur ' + today.tasks.length + ' terminées');
       paintFace();
       if (account.photo && !loading) {
         loading = api('account/photo')
