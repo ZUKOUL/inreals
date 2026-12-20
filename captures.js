@@ -23,8 +23,9 @@ window.shopwayCaptures = function ({
   const states = {
     saved: 'Lien enregistré',
     ready: 'Aperçu TikTok',
-    missing: 'Média requis',
-    unavailable: 'Source indisponible',
+    missing: 'Aperçu indisponible',
+    unavailable: 'Aperçu inaccessible',
+    video: 'MP4 disponible',
     error: 'Aperçu à réessayer',
     text: 'Transcription',
     analysed: 'Analysé',
@@ -195,8 +196,8 @@ window.shopwayCaptures = function ({
         <div class="cr-actions">${command('settings', 'Réglages', 'settings')}${command('file', 'Importer', 'upload')}${command('new', 'Ajouter', 'plus', true)}</div></header>
       <input type="file" data-journal accept="text/plain,.txt" hidden>
       <div class="cp-bar" data-filters></div><div class="cp-list" data-list></div>
-      <details class="cp-guide"><summary>Partager depuis TikTok</summary><p>Dans TikTok, touche Partager, puis Plus si besoin. Choisis Shopway, puis Jahseh, Chanel ou Les deux. Choisis une catégorie, ou À trier si tu hésites. Le raccourci ajoute le lien au fichier Shopway.txt dans iCloud Drive → Raccourcis.</p>
-      <p>Sur le Mac, ouvre Captures Shopway.command pour synchroniser ce journal. Sur iPhone, touche Importer et choisis le fichier dans l’app Fichiers. Chaque navigateur garde son propre coffre.</p>
+      <details class="cp-guide"><summary>Partager depuis TikTok</summary><p>Dans TikTok, touche Partager, puis Plus si besoin. Choisis Shopway TikTok, puis Jahseh, Chanel ou Les deux. Sélectionne une catégorie ou À trier. Autorise l’accès à Notes pour enregistrer le lien.</p>
+      <p>Active Notes dans iCloud sur les deux appareils. Sur le Mac, ouvre Captures Shopway.command. Si la synchronisation tarde, copie les lignes de la note Shopway · TikTok et colle-les ici. Chaque navigateur garde son propre coffre.</p>${command('paste', 'Coller depuis Notes')}
       <p>Sur le Mac, la synchronisation tente de récupérer les MP4 des liens partagés. Si une vidéo est inaccessible, joins un MP4 autorisé (48 Mo, 3 minutes maximum) ou ajoute la transcription dans Modifier. L’analyse locale démarre automatiquement pour les nouveaux MP4 synchronisés. Pour la relancer, ouvre Tableau IA puis Analyser.</p></details>
     </section>`;
   }
@@ -206,7 +207,9 @@ window.shopwayCaptures = function ({
       ? 'analysed'
       : e.transcript
         ? 'text'
-        : card.state);
+        : movies.get(card.url) === 'ready'
+          ? 'video'
+          : card.state);
   function techniques(e) {
     if (e.format)
       return e.format
@@ -295,14 +298,15 @@ window.shopwayCaptures = function ({
     node.querySelector('[data-list]').innerHTML = shown.length
       ? shown.map(cardHTML).join('')
       : `<div class="cp-empty">${icon(cards.length ? 'search' : 'folder')}<h3>${cards.length ? 'Aucun résultat' : 'Garde tes inspirations TikTok'}</h3>
-    ${cards.length ? command('clear', 'Effacer les filtres') : '<p>Depuis le menu Partager de TikTok, choisis Shopway, puis le personnage et la catégorie.</p>' + command('file', 'Choisir Shopway.txt', 'upload')}</div>`;
+    ${cards.length ? command('clear', 'Effacer les filtres') : '<p>Depuis le menu Partager de TikTok, choisis Shopway TikTok, puis le personnage et la catégorie.</p>' + command('paste', 'Coller depuis Notes')}</div>`;
     node.querySelectorAll('img').forEach((img) => (img.onerror = () => img.remove()));
   }
   function cardHTML(card) {
     const e = card.entries[0];
+    const author = card.author || card.url.match(/^https:\/\/www\.tiktok\.com\/(@[\w.-]+)\/video\//i)?.[1];
     const retry = card.attempts < 3 && ['missing', 'unavailable', 'error'].includes(card.state);
     return `<article class="ws-panel cp-card"><div class="cp-preview">${icon('link')}${card.image ? `<img src="${esc(card.image)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : ''}</div>
-    <div><div class="cp-line"><small>TikTok${card.author ? ' · ' + esc(card.author) : ''}</small><small>${date.format(new Date(e.captured))}</small></div>
+    <div><div class="cp-line"><small>TikTok${author ? ' · ' + esc(author) : ''}</small><small>${date.format(new Date(e.captured))}</small></div>
     <h3><a href="${esc(card.url)}" target="_blank" rel="noopener noreferrer">${esc(card.title || card.url.split('/').filter(Boolean).at(-1))} ${icon('arrow-up-right')}</a></h3>
     <div class="cp-line"><small>${states[status(card, e)]}</small>${retry ? command('retry', 'Actualiser l’aperçu', '', false, card.id) : ''}</div>
     <div class="cp-line cp-movie">${mediaBar(card)}</div>
@@ -375,7 +379,7 @@ window.shopwayCaptures = function ({
       'Classements et synchronisation',
       `<label><input type="checkbox" name="sync" ${localStorage.getItem(syncKey) ? 'checked' : ''}> Lire le journal du Mac à l’ouverture de Captures</label>
       <label><input type="checkbox" name="autoAnalysis" ${localStorage.getItem(analysisKey) ? '' : 'checked'}> Analyser les nouveaux MP4 sur le Mac après synchronisation</label>
-      <p>Le relais Studio doit être ouvert sur ce Mac. Le journal reste dans iCloud Drive.</p>
+      <p>Ouvre Captures Shopway.command sur le Mac et autorise Shopway Lecture à lire la note Shopway dans Notes.</p>
       ${classification(p.code, true)}
       ${formField('Nom dans Shopway', 'label', { required: true, value: p.label })}${fields(p)}
       <p>Les nouvelles captures utilisent ces réglages. La liste de l’iPhone garde ses libellés d’origine.</p>`,
@@ -480,6 +484,38 @@ window.shopwayCaptures = function ({
     } else render();
     if (invalid) toast(notice, 'error');
   }
+  async function importShared(journal, ignored = 0) {
+    journalURLs = new Set(journal.split(/\r?\n/).map((line) => line.split('|').at(-1).trim()));
+    await ingest(journal, ignored);
+    prepareJournal();
+  }
+  function pasteNote() {
+    return modal(
+      'Coller depuis Notes',
+      formField('Partages Shopway TikTok', 'journal', {
+        type: 'textarea',
+        required: true,
+        placeholder: 'Colle une ou plusieurs lignes de la note Shopway · TikTok',
+      }) + '<p>Seules les lignes de partage TikTok seront importées. Les doublons sont ignorés.</p>',
+      'Importer',
+      async ({ journal }) => {
+        if (new Blob([journal]).size > 400000) throw Error('Colle des lots de 400 Ko au maximum.');
+        const lines = journal
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter((line) =>
+            /^\d{4}-\d\d-\d\dT[\d:.+Z-]{8,32}\s*\|\s*[^|]{1,95}\s*\|\s*https:\/\/(?:www\.|m\.|vm\.|vt\.)?tiktok\.com\/[^\s|]{1,2000}$/i.test(
+              line,
+            ),
+          );
+        if (!lines.length)
+          throw Error('Copie les lignes de la note Shopway · TikTok. Pour un lien seul, utilise Ajouter.');
+        if (lines.length > 2000) throw Error('Colle 2 000 lignes au maximum.');
+        if (localStorage.getItem(syncKey)) await importShared(lines.join('\n'));
+        else await ingest(lines.join('\n'));
+      },
+    );
+  }
   async function sync(auto) {
     if (syncing || !root() || document.hidden) return;
     syncing = true;
@@ -488,12 +524,10 @@ window.shopwayCaptures = function ({
       if (!root()) return;
       if (!result.journal)
         notice = result.ignored
-          ? 'Aucune ligne valide dans Shopway.txt.'
-          : 'En attente du premier partage dans iCloud Drive.';
+          ? 'Aucun partage TikTok reconnu dans le journal.'
+          : 'En attente d’un partage via Shopway TikTok. Vérifie la synchronisation de Notes.';
       else if (!auto || result.journal !== lastJournal) {
-        journalURLs = new Set(result.journal.split(/\r?\n/).map((line) => line.split('|').at(-1).trim()));
-        await ingest(result.journal, result.ignored);
-        prepareJournal();
+        await importShared(result.journal, result.ignored);
         lastJournal = result.journal;
       } else return;
       render();
@@ -589,6 +623,7 @@ window.shopwayCaptures = function ({
         }
         if (cp === 'new') return add();
         if (cp === 'file') return file.click();
+        if (cp === 'paste') return pasteNote();
         if (cp === 'clear') {
           filters = {};
           return render();
