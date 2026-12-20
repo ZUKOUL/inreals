@@ -1047,7 +1047,6 @@
   --lp-clients: #e7a12a;
   --series: var(--lp-income);
   --lp-glow: #287fff;
-  min-height: 294px;
 }
 .lp-date-guide {
   stroke: var(--lp-ink);
