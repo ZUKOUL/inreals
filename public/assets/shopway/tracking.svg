@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="164" viewBox="0 0 320 164" fill="none">
+ <defs>
+  <linearGradient id="glass" x2=".4" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#edeafa"/></linearGradient>
+  <linearGradient id="lens" x2=".7" y2="1"><stop stop-color="#c1b4ff"/><stop offset="1" stop-color="#6831c9"/></linearGradient>
+  <linearGradient id="beam"><stop stop-color="#c6a9ff" stop-opacity="0"/><stop offset="1" stop-color="#e6d9ff" stop-opacity=".85"/></linearGradient>
+  <filter id="lift" x="-60%" width="220%" y="-50%" height="220%"><feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#3e2673" flood-opacity=".17"/></filter>
+ </defs>
+ <g stroke="#8f78cb" stroke-opacity=".23">
+  <ellipse cx="160" cy="82" rx="145" ry="43" transform="rotate(-12 160 82)" stroke-dasharray="3 4"/>
+  <ellipse cx="160" cy="87" rx="125" ry="36" transform="rotate(10 160 87)"/>
+ </g>
+ <g filter="url(#lift)" transform="rotate(-13 87 79)">
+  <rect x="50" y="37" width="76" height="86" rx="13" fill="url(#glass)" stroke="white"/>
+  <rect x="58" y="45" width="60" height="56" rx="8" fill="#24202f"/>
+  <circle cx="88" cy="73" r="13" stroke="white" opacity=".65"/>
+  <path d="M85 67v12l9-6-9-6" fill="white"/><path d="M61 112h29" stroke="#ada9bc" stroke-width="4" stroke-linecap="round"/>
+ </g>
+ <g filter="url(#lift)" transform="rotate(15 231 78)">
+  <rect x="191" y="38" width="79" height="85" rx="12" fill="url(#glass)" stroke="#fff"/>
+  <path d="M204 52h34m-34 9h20" stroke="#bdb3d7" stroke-width="4" stroke-linecap="round"/>
+  <path d="M205 102V89m13 13V78m13 24V88m13 14V73m13 29V64" stroke="#9180db" stroke-width="7" stroke-linecap="round"/>
+ </g>
+ <g filter="url(#lift)">
+  <circle cx="160" cy="74" r="62" fill="url(#glass)" stroke="white" stroke-width="2"/>
+  <circle cx="160" cy="74" r="53" fill="url(#lens)"/>
+  <g stroke="white" opacity=".52"><circle cx="160" cy="74" r="44"/><circle cx="160" cy="74" r="31"/><circle cx="160" cy="74" r="17"/><path d="M160 21v106m-53-53h106" opacity=".5"/></g>
+  <path d="M160 74l-10-52a53 53 0 0 1 54 22z" fill="url(#beam)"/><path d="M160 74l44-30" stroke="white" stroke-width="1.5"/>
+  <g fill="#fff"><circle cx="160" cy="74" r="4"/><circle cx="130" cy="65" r="3"/><circle cx="186" cy="56" r="5"/><circle cx="176" cy="103" r="3"/></g>
+ </g>
+ <circle cx="28" cy="107" r="3" fill="#9e89e3"/><circle cx="273" cy="34" r="4" fill="#a584ee"/>
+</svg>

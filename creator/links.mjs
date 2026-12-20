@@ -28,7 +28,7 @@ async function oembed(url,platform){
 function vtt(text){
   return plain(text.replace(/<[^>]+>/g,'').split(/\r?\n/).filter(s=>!/^WEBVTT|^\d+$|-->|^Kind:|^Language:/.test(s)).join(' '));
 }
-async function publicPost(url,platform){
+async function publicPost(url,platform,preview=false){
   const tiktok=platform==='TikTok';
   const host=tiktok?'tiktok.com':'instagram.com';
   let uri=new URL(url);
@@ -42,21 +42,27 @@ async function publicPost(url,platform){
     }
     if(!res.ok)return {};
     const html=await res.text();
-    let author,title,track;
+    let author,title,track,image,counters,published;
     if(tiktok){
       const source=html.match(/<script[^>]+id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/)?.[1];
       const item=JSON.parse(source||'{}').__DEFAULT_SCOPE__?.['webapp.video-detail']?.itemInfo?.itemStruct;
       author=item?.author?.uniqueId||uri.pathname.match(/^\/@([\w.-]+)\/video\//)?.[1];
       title=item?.desc;
+      image=item?.video?.cover;
+      if(item?.createTime)published=new Date(Number(item.createTime)*1000).toISOString().slice(0,10);
+      if(item?.stats)counters={views:item.stats.playCount,likes:item.stats.diggCount,comments:item.stats.commentCount,shares:item.stats.shareCount,duration:item.video?.duration};
       track=item?.video?.subtitleInfos?.[0]?.Url;
     }else{
       const meta=html.match(/property="og:title"\s+content="([^"]+)"/i)?.[1]||'';
       author=meta.match(/(?:^|\()@([\w.]+)/)?.[1];
       title=meta.split(/ on Instagram: | sur Instagram : /).at(-1);
+      image=plain(html.match(/property="og:image"\s+content="([^"]+)"/i)?.[1]);
+      published=html.match(/(?:article:published_time|video:release_date)"\s+content="(\d{4}-\d{2}-\d{2})/i)?.[1];
       const encoded=html.match(/"video_subtitles_uri"\s*:\s*("(?:[^"\\]|\\.)*")/)?.[1];
       if(encoded)track=JSON.parse(encoded);
     }
     let transcript='';
+    if(preview)return {title,author,image,counters,published};
     if(track && allowed(new URL(track),tiktok?['tiktokcdn.com','tiktokv.com','tiktokcdn-us.com']:['cdninstagram.com','fbcdn.net'])){
       const captions=await limited(track,{},500000);
       if(captions.ok){
@@ -70,7 +76,9 @@ async function publicPost(url,platform){
 }
 export async function inspectLink(db,input,providers={}){
   const {platform,url}=social(input.url);
-  const known=db.prepare('SELECT * FROM competitors WHERE avatar=? AND platform=?').all(input.avatar,platform);
+  const known=db.prepare(`SELECT * FROM competitors c WHERE avatar=? AND platform=?
+    AND coalesce((SELECT json_extract(data,'$.unverified') FROM brand_log
+      WHERE competitor=c.id ORDER BY rowid DESC LIMIT 1),0)=0`).all(input.avatar,platform);
   const existing=db.prepare('SELECT title,competitor,transcript FROM sources WHERE avatar=? AND url=? ORDER BY consentAt DESC LIMIT 1').get(input.avatar,url);
   let title=existing?.title||'',author='',profile='',channel='',transcript=existing?.transcript||'';
   if(platform==='TikTok')author=new URL(url).pathname.match(/^\/@([\w.-]+)\/video\//)?.[1]||'';
@@ -144,4 +152,16 @@ export async function desktopCaptions(req,res){
   }catch{}
   res.writeHead(200,{'Content-Type':'application/json;charset=utf-8'});
   res.end(JSON.stringify({transcript:transcript.slice(0,20000),truncated:transcript.length>20000}));
+}
+
+// No credentials or paid requests. Social CDN addresses are returned only for the preview.
+export async function discover({url:raw}) {
+  const {platform,url}=social(raw);
+  const [post,embed]=await Promise.all([
+    platform==='YouTube'?{}:publicPost(url,platform,true).catch(()=>({})),
+    platform==='Instagram'?{}:oembed(url,platform).catch(()=>({}))
+  ]);
+  const image=post.image||embed.thumbnail_url;
+  const remote=image&&URL.canParse(image)&&allowed(new URL(image),['ytimg.com','tiktokcdn.com','tiktokcdn-us.com','tiktokcdn-eu.com','tiktokv.com','cdninstagram.com','fbcdn.net'])?image:'';
+  return {title:plain(post.title||embed.title).slice(0,160),remote,author:post.author,...post.counters,published:post.published};
 }

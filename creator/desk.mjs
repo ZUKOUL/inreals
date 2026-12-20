@@ -19,6 +19,7 @@ function taskFor(db,key) {
 }
 
 const templates = {
+  personalVideo:['Relire la transcription et choisir un script','Préparer le décor et le son','Vérifier la vidéo et les mentions utiles'],
   video:['Relire la transcription et choisir un script','Vérifier la voix et le décor de l’avatar','Contrôler la vidéo brute et signaler l’avatar virtuel'],
   research: ['Choisir une vidéo pertinente pour ce public', 'Vérifier les droits et enregistrer la référence', 'Noter ce qui retient l’attention au début'],
   memory: ['Identifier une question récurrente', 'Indiquer sa source ou la marquer comme hypothèse'],
@@ -42,7 +43,7 @@ export function syncDesk(db,day) {
     AND NOT EXISTS (SELECT 1 FROM steps WHERE task=tasks.id)`).all();
   const insert = db.prepare('INSERT INTO steps(id,task,title) VALUES(?,?,?)');
   for(const t of empty) {
-    const type=t.run?'review':t.planKey.startsWith('video/')?'video':t.planKey.split('/').pop();
+    const type=t.run?'review':/^(video|creative)\//.test(t.planKey)?'video':t.planKey.split('/').pop();
     if(type==='write' && !t.progress && !t.locked){
       const a=db.prepare('SELECT * FROM avatars WHERE id=?').get(t.avatar);
       const brief=[
@@ -60,7 +61,7 @@ export function syncDesk(db,day) {
       db.prepare('INSERT INTO steps(id,task,title,done) VALUES(?,?,?,1)').run(id(),t.id,'Fiche de tournage préparée par Shopway pour '+a.name);
       db.prepare('UPDATE tasks SET progress=? WHERE id=?').run(Math.round(100/(1+templates.write.length)),t.id);
     }
-    for(const line of templates[type] || []) insert.run(id(),t.id,line);
+    for(const line of templates[type==='video'&&t.avatar==='self'?'personalVideo':type] || []) insert.run(id(),t.id,line);
   }
 }
 
@@ -121,11 +122,18 @@ export function documents(db,key) {
   const who=db.prepare('SELECT name,product FROM avatars WHERE id=?').get(task.avatar);
   const steps=db.prepare('SELECT * FROM steps WHERE task=? ORDER BY rowid').all(key);
   const lines=[task.title,who.name+' · '+who.product,task.day+' · '+task.minutes+' min',task.reason,'À livrer · '+task.deliverable,...steps.map(s=>(s.done?'[x] ':'[ ] ')+s.title)];
+  if(task.planKey?.startsWith('idea/')){
+    const brief=JSON.parse(db.prepare('SELECT brief FROM editorial_plans WHERE task=?').get(key)?.brief||'null');
+    if(brief) lines.push(...[brief.channel,brief.goal,brief.format,brief.source,brief.hook,brief.timeline,
+      brief.count && brief.count+' plans',brief.sound,brief.cta,brief.adaptation,
+      brief.scenes?.length && 'Scènes · '+brief.scenes.join(', '),...brief.refs.map(r=>r.name+' · '+r.url)].filter(Boolean));
+  }
   const docs=[{id:'brief',name:'Brief.txt',bytes:Buffer.from(lines.join('\n\n'))}];
   if(task.planKey?.startsWith('video/')){
-    const source=db.prepare('SELECT s.url,s.transcript,p.result FROM sources s JOIN productions p ON p.source=s.id WHERE s.id=? AND s.avatar=?').get(task.evidence,task.avatar);
+    const source=db.prepare('SELECT s.url,s.transcript,p.result FROM sources s LEFT JOIN productions p ON p.source=s.id WHERE s.id=? AND s.avatar=?').get(task.evidence,task.avatar);
     if(source?.transcript)docs.push({id:'text',name:'Transcription.txt',bytes:Buffer.from(source.transcript)});
-    if(source)JSON.parse(source.result).scripts?.forEach((script,i)=>docs.push({id:'script'+i,name:'Version-'+(i+1)+'.txt',bytes:Buffer.from(script)}));
+    if(source?.url && !source.result)docs.push({id:'link',name:'Source.txt',bytes:Buffer.from(source.url)});
+    if(source?.result)JSON.parse(source.result).scripts?.forEach((script,i)=>docs.push({id:'script'+i,name:'Version-'+(i+1)+'.txt',bytes:Buffer.from(script)}));
   }
   if(task.run){
     const run=db.prepare('SELECT mode,pack,analysis FROM runs WHERE id=?').get(task.run);

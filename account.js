@@ -1,0 +1,388 @@
+'use strict';
+window.shopwayAccount = (() => {
+  const glyph = (k) =>
+    `<svg aria-hidden="true" class="ac-icon" viewBox="0 0 256 256"><use href="#sw-${k}"/></svg>`;
+  const groups = [
+    [
+      'Organisation',
+      'grid',
+      [
+        ['today', 'Mes tâches'],
+        ['overview', 'Vue d’ensemble'],
+        ['ideas', 'Idées'],
+        ['shoot', 'Tournage'],
+      ],
+    ],
+    [
+      'Création de contenu',
+      'media',
+      [
+        ['board', 'Tableau IA'],
+        ['studio', 'Adapter une vidéo'],
+        ['library', 'Collection'],
+      ],
+    ],
+    [
+      'Veille',
+      'marketing',
+      [
+        ['tracking', 'Tracking concurrents'],
+        ['references', 'Références'],
+        ['growth', 'Suivi des performances'],
+      ],
+    ],
+    [
+      'Profils',
+      'people',
+      [
+        ['account', 'Mon compte'],
+        ['avatars', 'Avatars IA'],
+        ['scenes', 'Décors'],
+      ],
+    ],
+    [
+      'Produits digitaux',
+      'tag',
+      [
+        ['storefront', 'Vitrine'],
+        ['products', 'Produits'],
+        ['marketing', 'Marketing'],
+      ],
+    ],
+    [
+      'Statistiques',
+      'stats',
+      [
+        ['dashboard', 'Dashboard'],
+        ['analytics', 'Analyses'],
+      ],
+    ],
+    [
+      'Ventes et paiements',
+      'sales',
+      [
+        ['orders', 'Commandes'],
+        ['finance', 'Versements'],
+        ['customers', 'Clients'],
+      ],
+    ],
+    [
+      'Outils',
+      'case',
+      [
+        ['integrations', 'Intégrations'],
+        ['admin-lab', 'Données de démo'],
+      ],
+    ],
+  ];
+  const studio = ['board', 'library', 'ideas', 'shoot', 'scenes'];
+  const attr = (id) => (studio.includes(id) ? `data-studio-to="${id}"` : `data-nav="${id}"`);
+  const item = ([id, text], symbol = '') =>
+    `<button type="button" class="ws-nav-item" ${attr(id)}>${symbol ? glyph(symbol) : ''}<span>${text}</span></button>`;
+  const links = [
+    ['home', 'Accueil', 'Shopway'],
+    ['settings', 'Paramètres', 'Boutique'],
+    ...groups.flatMap(([label, , rows]) => rows.map(([id, text]) => [id, text, label])),
+  ];
+  function sidebar(icon) {
+    return `<aside class="ws-sidebar ac-side" id="ws-sidebar" aria-label="Navigation Shopway">
+    <div class="ws-sidebar-head">
+      <button type="button" class="ws-brand" data-nav="home" aria-label="Accueil Shopway"><span class="ws-brand-mark"></span>Shopway</button>
+      <button type="button" class="ac-search" data-ac-search aria-label="Rechercher dans Shopway">${icon('search')}<kbd>⌘K</kbd></button>
+      <button type="button" class="ws-icon-button ws-drawer-close" data-action="close-drawer" aria-label="Fermer le menu">${icon('plus')}</button>
+    </div>
+    <nav class="ws-nav">${item(['home', 'Accueil'], 'house')}
+     ${groups.map(([label, mark, rows], i) => `${i === 4 ? '<hr>' : ''}<details name="shopway-navigation"><summary>${glyph(mark)}<span>${label}</span>${glyph('chevron')}</summary><div>${rows.map((r) => item(r)).join('')}</div></details>`).join('')}
+    </nav>
+    <div class="ws-sidebar-foot ac-foot">
+      <button class="ac-pref" data-nav="settings">${glyph('setting')}Paramètres</button>
+      <button class="ac-new" data-studio-to="board">${icon('plus')} Créer du contenu ${glyph('chevron')}</button>
+      <button class="ac-owner" data-nav="account"><span class="ac-photo" data-ac-photo></span><span data-ac-label>Mon compte</span>${glyph('chevron')}</button>
+      <button class="ac-progress" data-nav="today"><span><i></i></span><b>Mes tâches</b></button>
+
+    </div>
+   </aside><div class="ws-drawer-scrim" data-action="close-drawer"></div>`;
+  }
+  function active(page, tab) {
+    const side = document.querySelector('.ac-side');
+    if (!side) return;
+    const dest = page === 'studio' && studio.includes(tab) ? tab : page;
+    for (const node of side.querySelectorAll('.ws-nav-item')) {
+      const selected = (node.dataset.nav || node.dataset.studioTo) === dest;
+      node.classList.toggle('is-active', selected);
+      if (selected) {
+        node.setAttribute('aria-current', 'page');
+        const group = node.closest('details');
+        if (group && !group.open) group.open = true;
+      } else node.removeAttribute('aria-current');
+    }
+  }
+  function search({ showModal, esc, closeModal }, initial = '') {
+    showModal(
+      'Rechercher',
+      `<div class="ac-find"><input type="search" aria-label="Rechercher un écran" placeholder="Où veux-tu aller ?" value="${esc(initial)}"><div></div></div>`,
+      'Shopway'
+    );
+    const field = document.querySelector('.ac-find input');
+    const norm = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+    const update = () => {
+      const q = norm(field.value).trim();
+      const aliases = {
+        board: 'dupliquer duplication refaire contenu prompt',
+        studio: 'traduire traduction transcription transcrire script',
+        tracking: 'veille concurrence influenceurs spyder',
+        today: 'calendrier planning',
+        library: 'bibliothèque vidéos',
+        account: 'nom photo identifiant',
+      };
+      const found = links.filter((row) => norm(row.join(' ') + ' ' + (aliases[row[0]] || '')).includes(q));
+      field.nextElementSibling.innerHTML =
+        found
+          .map(([id, text, label]) => `<button ${attr(id)}>${text}<small>${label}</small></button>`)
+          .join('') || '<p>Aucune rubrique trouvée.</p>';
+    };
+    field.addEventListener('input', update);
+    field.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        field.nextElementSibling.querySelector('button')?.click();
+      }
+    });
+    field.nextElementSibling.onclick = (e) => {
+      if (e.target.closest('button')) closeModal();
+    };
+    update();
+    field.focus();
+  }
+  function create({
+    api,
+    state,
+    esc,
+    icon,
+    app,
+    action,
+    choose,
+    navigate,
+    draw,
+    library,
+    board,
+    modal,
+    field,
+    toast,
+    searchMenu,
+  }) {
+    let picture, loading;
+    const owner = () => state().avatars.find((a) => a.id === 'self');
+    const me = () => (state().account.handle ? '@' + state().account.handle : 'Mon compte');
+    const personalFace = () => state().portraits.find((p) => p.avatar === 'self')?.image || picture;
+    function paintFace() {
+      for (const face of document.querySelectorAll('[data-ac-photo]')) {
+        const src = personalFace();
+        face.innerHTML = src ? `<img src="${esc(src)}" alt="">` : esc(owner().name[0]);
+      }
+    }
+    function sync() {
+      const el = document.querySelector('.ac-owner');
+      if (!el || !state()) return;
+      active(app.page, library.mode);
+      const { today, account } = state();
+      el.querySelector('[data-ac-label]').textContent = me();
+      const prog = document.querySelector('.ac-progress');
+      prog.querySelector('i').style.width = (today.done / Math.max(1, today.tasks.length)) * 100 + '%';
+      prog.querySelector('b').textContent = today.done + '/' + today.tasks.length + ' tâches';
+      paintFace();
+      if (account.photo && !loading) {
+        loading = api('account/photo')
+          .then((r) => {
+            picture = r.url;
+            paintFace();
+          })
+          .catch(() => {
+            loading = null;
+          });
+      }
+    }
+    function account() {
+      const a = owner();
+      const people = state().avatars.filter((a) => a.id !== 'self');
+      return `<div class="ac-page ac-profile">
+       <h1>Mon compte</h1>
+       <section><label class="ac-change" title="Changer de photo"><span class="ac-photo" data-ac-photo></span><input type="file" aria-label="Changer ma photo" accept="image/png,image/webp,image/jpeg" data-photo="self"></label><div><h2>${esc(a.name)}</h2><p>${esc(me())}</p></div><button data-ac-edit>Modifier</button></section>
+       <h2>Mon espace personnel</h2>
+       <section><div><b>${esc(a.niche)}</b><p>${esc(a.tone)}</p></div><button data-ac-personal>Mon profil éditorial</button></section>
+       <div class="ac-line"><h2>Avatars IA</h2><button data-cr="new-avatar">${icon('plus')} Ajouter</button></div>
+       ${people
+         .map((p) => {
+           const photo =
+             state().portraits.find((r) => r.avatar === p.id)?.image ||
+             (['lio', 'chanel'].includes(p.id) ? '/public/assets/shopway/' + p.id + '.svg' : '');
+           return `<section><span class="ac-photo">${photo ? '<img alt="" src="' + esc(photo) + '">' : esc(p.name[0])}</span><div><b>${esc(p.name)}</b><p>${esc(p.niche)}</p></div><button data-ac-person="${esc(p.id)}">Gérer ${glyph('chevron')}</button></section>`;
+         })
+         .join('')}
+       <button class="ac-theme" data-ac-theme>${icon('moon')} Changer de thème</button>
+       <div data-ac-privacy></div>
+       </div>`;
+    }
+    const stats = { metric: 'saved', period: 7, who: '', end: '' };
+    const metrics = [
+      ['saved', 'Vidéos'],
+      ['created', 'Idées'],
+      ['tasks', 'Tâches terminées'],
+    ];
+    function chart() {
+      const d = state(),
+        end = stats.end || d.today.day;
+      const days = Array.from({ length: stats.period }, (_, i) =>
+        new Date(Date.parse(end) - (stats.period - i - 1) * 86400000).toISOString().slice(0, 10)
+      );
+      const paris = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' });
+      const rows =
+        stats.metric === 'saved'
+          ? d.sources.filter((x) => x.platform !== 'Texte')
+          : stats.metric === 'created'
+            ? d.editorial.ideas
+            : d.today.schedule.filter((t) => t.status === 'done');
+      const values = days.map(() => 0);
+      for (const r of rows) {
+        if (stats.who && stats.who !== r.avatar) continue;
+        const stamp = r.consentAt || r.created;
+        const date = stats.metric === 'tasks' ? r.day : stamp && paris.format(new Date(stamp));
+        const i = days.indexOf(date);
+        if (i !== -1) values[i]++;
+      }
+      const top = Math.max(1, ...values),
+        total = values.reduce((a, b) => a + b, 0);
+      const label =
+        stats.metric === 'saved'
+          ? 'Vidéos enregistrées'
+          : stats.metric === 'created'
+            ? 'Idées ajoutées'
+            : 'Tâches terminées par échéance';
+      const opts = (rows, key) =>
+        rows
+          .map(
+            ([value, name]) =>
+              `<option value="${esc(String(value))}" ${String(value) === String(key) ? 'selected' : ''}>${esc(name)}</option>`
+          )
+          .join('');
+      return `<div class="ac-filters"><div>${metrics.map(([k, label]) => `<button aria-pressed="${stats.metric === k}" data-metric="${k}">${label}</button>`).join('')}</div>
+       <select aria-label="Période" data-stat="period">${opts(
+         [7, 14, 30].map((n) => [n, n + ' jours']),
+         stats.period
+       )}</select>
+       <input aria-label="Fin de période" data-stat="end" type="date" min="2000-01-01" max="${d.today.day}" value="${end}">
+       <select aria-label="Filtrer par profil" data-stat="who">${opts([['', 'Tous les profils'], ...d.avatars.map((a) => [a.id, a.name])], stats.who)}</select></div>
+       <section class="ac-chart"><div class="ac-line"><b>${label}</b><strong>${total}</strong></div>
+       ${total ? `<div class="ac-bars">${days.map((day, i) => `<div title="${day} · ${values[i]}" aria-label="${day} · ${values[i]}"><b>${values[i] || ''}</b><i style="height:${Math.round((92 * values[i]) / top)}px"></i><small>${stats.period < 15 || i % 5 === 0 ? day.slice(-2) : ''}</small></div>`).join('')}</div>` : `<div class="ac-null"><b>Aucune activité sur cette période</b><button ${attr(stats.metric === 'saved' ? 'board' : stats.metric === 'created' ? 'ideas' : 'today')}>${stats.metric === 'saved' ? 'Ajouter une vidéo' : stats.metric === 'created' ? 'Ouvrir les idées' : 'Voir mes tâches'} ${glyph('chevron')}</button></div>`}
+       <small>${days[0].split('-').reverse().join('/')} – ${end.split('-').reverse().join('/')}</small></section>`;
+    }
+    function home() {
+      const d = state(),
+        a = owner();
+      const social = `<div class="ac-net">${['videos-block-tiktok', 'instagram', 'youtube'].map((n) => `<img alt="" src="/public/assets/social/${n}.png">`).join('')}</div>`;
+      const mini = `<div class="ac-demo"><span class="ac-photo" data-ac-photo></span><span>${glyph('people')} ${d.competitors.length}</span><span>${glyph('media')} ${d.tracking.items.length}</span></div>`;
+      const colors = `<div class="ac-colors"><span>${glyph('grid')} Tableau</span><span>${icon('book')} Script</span><i></i><i></i><i></i><i></i></div>`;
+      const tiles = [
+        [
+          'tracking',
+          'Suivre tes concurrents',
+          'Compare les contenus organiques et les publicités de tes comptes suivis.',
+          'Ouvrir le tracking',
+          social,
+        ],
+        [
+          'account',
+          'Gérer tes profils',
+          'Retrouve ton espace et les avatars que tu gères depuis ton compte.',
+          'Mes profils',
+          mini,
+        ],
+        [
+          'board',
+          'Dupliquer un contenu',
+          'Organise tes miniatures et adapte un script à ton audience.',
+          'Ouvrir le tableau',
+          colors,
+        ],
+        [
+          'today',
+          'Organiser ta journée',
+          'Retrouve tes priorités et ton calendrier de création.',
+          'Mes tâches',
+          `<div class="ac-demo">${icon('calendar')} ${d.today.done} / ${d.today.tasks.length} tâches</div>`,
+        ],
+      ];
+      return `<div class="ac-page ac-home">
+        <h1>${a.name === 'Moi' ? 'Bienvenue sur Shopway' : 'Bonjour, ' + esc(a.name)}</h1>
+        <form class="ac-prompt"><button type="button" data-studio-to="board" aria-label="Ouvrir le tableau">${icon('plus')}</button><input required aria-label="Rechercher ou ajouter une vidéo" placeholder="Colle un lien vidéo ou cherche un outil…"><button aria-label="Continuer">${icon('arrow-up-right')}</button></form>
+        <div class="ac-line"><h2>À suivre</h2><div><button data-slide="-1" aria-label="Précédent">${glyph('chevron')}</button><button data-slide="1" aria-label="Suivant">${glyph('chevron')}</button></div></div>
+        <div class="ac-tiles">${tiles.map(([id, title, copy, cta, art]) => `<article><div class="ac-art">${art}</div><b>${title}</b><p>${copy}</p><button ${attr(id)}>${cta}</button></article>`).join('')}</div>
+        <div class="ac-insights">${chart()}</div>
+      </div>`;
+    }
+    function mount() {
+      sync();
+      const page = document.querySelector('.ac-page');
+      if (!page) return;
+      if (app.page === 'account') window.shopwayPrivate?.controls();
+      const insights = page.querySelector('.ac-insights');
+      const rail = page.querySelector('.ac-tiles');
+      const back = page.querySelector('[data-slide="-1"]'),
+        next = page.querySelector('[data-slide="1"]');
+      const dots = () => {
+        back.disabled = rail.scrollLeft < 2;
+        next.disabled = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 2;
+      };
+      if (rail) {
+        dots();
+        rail.onscroll = dots;
+      }
+      page.addEventListener('click', (e) => {
+        const el = e.target.closest('button');
+        if (!el) return;
+        const t = el.dataset;
+        if (app.page === 'home' && (t.studioTo === 'board' || t.nav === 'tracking')) choose('self');
+        if (t.slide)
+          rail.scrollBy({ left: +t.slide * (rail.firstElementChild.offsetWidth + 16), behavior: 'smooth' });
+        if (t.metric) {
+          stats.metric = t.metric;
+          insights.innerHTML = chart();
+        }
+        if (t.acEdit != null)
+          modal(
+            'Mon compte',
+            'identity',
+            field('Nom', 'name', owner().name, { maxlength: 50 }) +
+              field('Identifiant sans @', 'handle', state().account.handle, { required: false })
+          );
+        if (t.acPersonal != null || t.acPerson) {
+          choose(t.acPerson || 'self');
+          navigate('avatars');
+        }
+        if (t.acTheme != null) document.querySelector('[data-action=toggle-theme]').click();
+      });
+      page.onchange = (e) => {
+        const k = e.target.dataset.stat;
+        if (k && e.target.checkValidity()) {
+          stats[k] = k === 'period' ? Number(e.target.value) : e.target.value;
+          insights.innerHTML = chart();
+        }
+      };
+      const prompt = page.querySelector('form');
+      if (prompt)
+        prompt.onsubmit = async (e) => {
+          e.preventDefault();
+          const q = prompt.querySelector('input').value.trim();
+          if (!/^https?:/i.test(q)) return searchMenu(q);
+          choose('self');
+          try {
+            await board.fromHome(q);
+          } catch (err) {
+            toast(err.message, 'error');
+          }
+        };
+    }
+    return { account, home, mount, sync };
+  }
+  return { sidebar, active, search, create };
+})();

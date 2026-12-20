@@ -124,6 +124,7 @@ export function plan(db, day = paris(), minutes = 60) {
     left -= duration;
   }
   for (const a of avatars) {
+    if (a.id === 'self') continue;
     const ref = db
       .prepare('SELECT id,title FROM sources WHERE avatar=? ORDER BY consentAt DESC LIMIT 1')
       .get(a.id);
@@ -150,6 +151,7 @@ export function plan(db, day = paris(), minutes = 60) {
       );
   }
   for (const a of avatars) {
+    if (a.id === 'self') continue;
     const note = db.prepare('SELECT id FROM memories WHERE avatar=? LIMIT 1').get(a.id);
     if (!note)
       suggest(

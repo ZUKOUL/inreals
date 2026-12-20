@@ -71,6 +71,9 @@ export function social(raw, profile = false) {
     ['vt.tiktok.com', 'TikTok'],
     ['instagram.com', 'Instagram'],
   ]).get(host);
+  if(profile&&host==='facebook.com'&&/^\/[\w.-]+\/?$/.test(u.pathname)){
+    return {platform:'Facebook',url:'https://www.facebook.com'+u.pathname.replace(/\/$/,'')};
+  }
   check(platform, 'Seuls YouTube, TikTok et Instagram sont pris en charge.');
   const path = u.pathname.replace(/\/$/, '');
   if (profile) {

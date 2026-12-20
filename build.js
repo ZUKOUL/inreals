@@ -5,6 +5,8 @@ const root = __dirname;
 const dist = path.join(root, 'dist');
 const files = [
   'index.html',
+  'account.js',
+  'account.css',
   'landing.html',
   'login.html',
   'styles.css',
@@ -22,8 +24,14 @@ const files = [
   'auth-guard.js',
   'desk.css',
   'desk.js',
+  'tracking.css',
+  'tracking.js',
   'private.js',
   'collection.js',
+  'board.css',
+  'board.js',
+  'editorial.js',
+  'editorial.css',
   'creator-ui.js',
   'creator.css'
 ];

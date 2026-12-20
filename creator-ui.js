@@ -12,10 +12,10 @@ window.shopwayCreator = function ({
   setContent,
   skeleton,
   errorState,
-  app,
+  app, searchMenu,
 }) {
   let data,
-    selected = 'lio',
+    selected = sessionStorage.getItem('shopway-active-profile')||'self',
     sourceId = '',
     runId = '',
     result,
@@ -63,16 +63,16 @@ window.shopwayCreator = function ({
   const mine = (list) => list.filter((item) => item.avatar === selected);
   const avatarSelect = () =>
     select(
-      'Avatar',
+      'Profil',
       'avatar',
       selected,
       data.avatars.map((a) => [a.id, a.name])
     );
   const tabs = () =>
-    `<div class="cr-tabs" aria-label="Avatar actif">${data.avatars
+    `<div class="cr-tabs" aria-label="Profil de création">${data.avatars
       .map(
         (a) =>
-          `<button type="button" aria-pressed="${selected === a.id}" data-cr="switch" data-key="${esc(a.id)}">${esc(a.name)}</button>`
+          `<button type="button" aria-pressed="${selected === a.id}" data-cr="switch" data-key="${esc(a.id)}">${esc(a.id==='self'?'Moi':a.name)}</button>`
       )
       .join('')}</div>`;
   const competitorSelect = (label, placeholder, value = '') =>
@@ -113,7 +113,7 @@ window.shopwayCreator = function ({
     const a = profile();
     return (
       pageTitle(
-        'Avatar Hub',
+        'Profils de création',
         'Identité, audience et mémoire éditoriale.',
         button('Ajouter un avatar', 'new-avatar', '', false, 'plus')
       ) +
@@ -187,7 +187,7 @@ window.shopwayCreator = function ({
               small('Supprimer', 'delete', 'competitors/' + c.id)
             )
           )
-          .join('') || msg('Aucun compte pour cet avatar.'),
+          .join('') || msg('Aucun compte pour ce profil.'),
         button('Ajouter un concurrent', 'new-account')
       ) +
       panel(
@@ -734,7 +734,7 @@ window.shopwayCreator = function ({
             small('Ouvrir', 'view', r.id)
           )
         )
-        .join('') || msg('Aucune exécution pour cet avatar.')
+        .join('') || msg('Aucune exécution pour ce profil.')
     );
     const current = refs.find((s) => s.id === sourceId);
     const ledger = data.calls.length
@@ -747,7 +747,7 @@ window.shopwayCreator = function ({
           )
           .join('')}</details>`
       : '';
-    return '<div class="st-head"><h1>Content Studio</h1>'+tabs()+'</div>'+library.header()+(result?output()+history:library.mode!=='new'?library.content():
+    return '<div class="st-head"><h1>Content Studio</h1>'+tabs()+'</div>'+library.header()+(library.mode==='board'?board.page():['ideas','shoot'].includes(library.mode)?editorial.page():result?output()+history:library.mode!=='new'?library.content():
       studioForm(current,refs)+'<div class="st-archive"><details><summary>Historique · '+runs.length+'</summary>'+history+'</details>'+ledger+'</div>');
   }
 
@@ -756,17 +756,36 @@ window.shopwayCreator = function ({
     refresh:async()=>{data=await api('state');if(app.page==='today'&&!document.querySelector('.cr-form,[data-draft]'))draw();},
     goTasks:(day,ids)=>{desk.showDay(day,selected,ids);navigate('today');}
   });
-  const desk=window.shopwayDesk({library,api,request,esc,icon,app,toast,navigate,choose,activity,labels,
+  const tracking=window.shopwayTracking({onBoard:ids=>board.fromTracking(ids),library,api,esc,icon,app,toast,showModal,closeModal,tabs,draw,
+    state:()=>data, avatar:()=>selected,refresh:()=>render(app.routeToken,true),
+    calendar:month=>{desk.showContent(month);navigate('today');},
+    studio:id=>action('choose',id)
+  });
+  const desk=window.shopwayDesk({tracking,library,api,request,esc,icon,app,toast,navigate,choose,activity,labels,
     state:()=>data, avatar:()=>selected, refresh:()=>render(app.routeToken,true), draw, action,
     fields:{modal,field,number,select,textarea,grid}
   });
-  const pages = { today:desk.today, overview:desk.overview, avatars, references, studio, growth };
+  const editorial=window.shopwayEditorial({
+    api,esc,icon,state:()=>data,avatar:()=>selected,draw,refresh:()=>render(app.routeToken,true),
+    closeModal,toast,tracking,library,navigate,
+    calendar:day=>{desk.showContent(day.slice(0,7));navigate('today');},
+    helpers:{panel,grid,row,small,button,field,textarea,select,number,form,modal,msg,link}
+  });
+  const board=window.shopwayBoard({
+    api,esc,icon,state:()=>data,avatar:()=>selected,library,tracking,toast,navigate,draw,
+    refresh:async()=>{data=await api('state');},
+    openIdea:id=>{editorial.openTask({planKey:'idea/'+id,evidence:id});draw();}
+  });
+  const personal=window.shopwayAccount.create({api,state:()=>data,esc,icon,app,action,choose,navigate,draw,library,board,modal,field,toast,searchMenu});
+  const pages = { home:personal.home,account:personal.account,tracking:tracking.page, today:desk.today, overview:desk.overview, avatars, references, studio, growth };
   const stop = () => clearTimeout(timer);
   function draw() {
     if (!pages[app.page]) return;
     setContent('<div class="cr-page">' + pages[app.page]() + '</div>');
+    personal.mount();
     desk.mount();
-    if(app.page==='studio')wireStudio();
+    tracking.mount();
+    if(app.page==='studio'){wireStudio();editorial.mount();board.mount();}
     library.mount();
   }
   async function render(token = app.routeToken, quiet = false) {
@@ -780,6 +799,7 @@ window.shopwayCreator = function ({
         app.page === 'studio' && current.runs.some((r) => r.id === key) ? await api('runs/' + key) : null;
       if (token !== app.routeToken || key !== runId) return;
       data = current;
+      if(!data.avatars.some(a=>a.id===selected))selected=data.avatars[0].id;
       result = saved;
       draw();
       if (saved && ['running', 'queued'].includes(saved.status))
@@ -819,14 +839,16 @@ window.shopwayCreator = function ({
     );
   }
   function choose(key) {
-    library.reset();
+    library.reset(app.page==='studio' && key!==selected?library.mode:'new');
     selected = key;
+    sessionStorage.setItem('shopway-active-profile',key);
     sourceId = runId = '';
     result = null;
     stop();
   }
   async function action(cmd, key) {
     const token = app.routeToken;
+    if(cmd.startsWith('ed-'))return editorial.act(cmd.slice(3),key);
     if (cmd === 'growth') return navigate('growth');
     if (cmd === 'switch') {
       choose(key);
@@ -850,7 +872,8 @@ window.shopwayCreator = function ({
       const t = data.today.schedule.find((item) => item.id === key);
       choose(t.avatar);
       if (sourceFor(t.evidence)) sourceId = t.evidence;
-      if(t.planKey?.startsWith('video/'))library.reset('library',t.evidence);
+      if(t.planKey?.startsWith('video/')&&data.collection.some(p=>p.source===t.evidence))library.reset('library',t.evidence);
+      editorial.openTask(t);
       if(t.run) runId=t.run;
       return navigate(t.action);
     }
@@ -992,12 +1015,14 @@ window.shopwayCreator = function ({
     const { crForm: cmd, key } = el.dataset;
     const fd = new FormData(el);
     const d = Object.fromEntries(fd);
+    if(cmd.startsWith('ed-'))return editorial.submit(cmd.slice(3),key,el,fd,d);
     if (cmd==='task-edit') await api('details/'+key,{...d,action:'edit',minutes:Number(d.minutes),priority:Number(d.priority)},'PATCH');
     if (cmd === 'task') {const created=await api('tasks', { ...d, minutes: Number(d.minutes) });await desk.afterCreate(created.id);}
     if (cmd === 'reject') await api('tasks/' + key, { action: 'reject', reason: d.reason }, 'PATCH');
     if (cmd === 'plan') await api('plan', { minutes: Number(d.minutes) });
     if (cmd === 'profile')
       choose((await api(key ? 'avatars/' + key : 'avatars', d, key ? 'PATCH' : 'POST')).id);
+    if(cmd==='identity')await api('account',d);
     if (cmd === 'memory') await api('memories', { ...d, avatar: selected, confidence: Number(d.confidence) });
     if (cmd === 'account') await api('competitors', { ...d, avatar: selected });
     if (cmd === 'source') await saveSource(fd);
@@ -1117,7 +1142,9 @@ window.shopwayCreator = function ({
         data=current;
       }catch(e){if(!pages[app.page]&&!data)toast(e.message,'error');return;}
     }
-    desk.sidebar();
+    personal.sync();
   }
-  return { render, sidebar, stop:()=>{ stop();desk.unmount(); } };
+  return { render, sidebar, tab:()=>library.mode,openTab:k=>{
+    if(['board','new','library','ideas','shoot','scenes'].includes(k))library.reset(k,'',false);
+  },stop:()=>{ stop();desk.unmount();document.querySelector('.tr-scope')?.remove(); } };
 };

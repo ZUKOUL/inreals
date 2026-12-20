@@ -1,6 +1,9 @@
+import {board,boardState} from './board.mjs';
+import {editorial,editorialState} from './editorial.mjs';
 import {collect,finish,production,summary,correct} from './collection.mjs';
-import {inspectLink,transcribe} from './links.mjs';
-import { mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import {track,trackingState,foreplay} from './tracking.mjs';
+import {discover,inspectLink,transcribe} from './links.mjs';
+import { mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { atomic, check, hash, openDB, paris, Problem } from './db.mjs';
@@ -29,6 +32,16 @@ export function createAPI(directory, http, options = {}) {
   const files = join(directory, 'media');
   mkdirSync(files, { recursive: true, mode: 0o700 });
   const db = openDB(join(directory, 'creator.db'));
+  const identity = z.strictObject({
+    name: z.string().trim().min(1).max(50),
+    handle: z.string().trim().max(48).regex(/^[a-zA-Z0-9._-]*$/)
+  });
+  const saveAccount = raw => {
+    const {name,handle}=identity.parse(raw);
+    db.prepare("UPDATE avatars SET name=?,updated=? WHERE id='self'").run(name,new Date().toISOString());
+    db.prepare("UPDATE account SET handle=?,seeded=1").run(handle);
+    return {name,handle};
+  };
   const worker = workflow(db, files, options);
   const all = (sql) => db.prepare(sql).all();
   function state() {
@@ -39,8 +52,12 @@ export function createAPI(directory, http, options = {}) {
     });
     return {
       today: today(db, day),
+      tracking:trackingState(db),
+      editorial:editorialState(db),
+      account:{...db.prepare('SELECT handle,profile FROM account').get(),photo:false},
+      board:boardState(db),
       collection:summary(db),
-      avatars: all('SELECT * FROM avatars ORDER BY rowid'),
+      avatars: all("SELECT * FROM avatars ORDER BY id='self' DESC,rowid"),
       portraits: all('SELECT * FROM portraits'),
       memories: all('SELECT * FROM memories ORDER BY created DESC'),
       competitors: all('SELECT * FROM competitors ORDER BY created DESC'),
@@ -106,9 +123,9 @@ export function createAPI(directory, http, options = {}) {
       check(
         !db
           .prepare(
-            'SELECT 1 FROM sources WHERE competitor=? UNION SELECT 1 FROM snapshots WHERE competitor=?'
+            'SELECT 1 FROM sources WHERE competitor=? UNION SELECT 1 FROM snapshots WHERE competitor=? UNION SELECT 1 FROM creatives WHERE competitor=?'
           )
-          .get(key, key),
+          .get(key, key, key),
         'Supprime d’abord ses références et ses relevés.',
         409
       );
@@ -151,11 +168,13 @@ export function createAPI(directory, http, options = {}) {
       if (path === 'export')
         return Object.fromEntries(
           [
-            'avatars',
+            'account','avatars',
             'memories',
             'competitors',
             'sources',
-            'productions',
+            'board_cards','board_answers',
+            'editorial_sets','ideas','channels','shots','editorial_plans',
+            'productions','creatives','readings','brand_log','destinations',
             'tasks',
             'steps',
             'portraits',
@@ -179,6 +198,12 @@ export function createAPI(directory, http, options = {}) {
         if (resource === 'runs') return worker.edit(key, body);
       }
       if (req.method === 'POST') {
+        if(path==='account')return atomic(db,()=>saveAccount(body));
+        if(path==='board')return atomic(db,()=>board(db,body));
+        if(path==='editorial')return atomic(db,()=>editorial(db,body));
+        if(path==='tracking')return atomic(db,()=>track(db,body));
+        if(path==='discover')return discover(body);
+        if(path==='foreplay')return foreplay(db,body);
         if(path==='localmovie'){
           const {digest,...fields}=z.object({digest:z.string().regex(/^[a-f0-9]{64}$/),avatar:z.string(),title:z.string(),transcript:z.string(),url:z.string()}).parse(body);
           return {id:atomic(db,()=>addSource(db,fields,{hash:digest,mime:null}))};

@@ -56,7 +56,7 @@ window.shopwayPrivate=(()=>{
   }
   async function controls(){
     const {cloud}=await session;
-    const bar=document.querySelector('.ws-sidebar-foot')?.parentElement;
+    const bar=document.querySelector('.ac-side')?document.querySelector('[data-ac-privacy]'):document.querySelector('.ws-sidebar-foot')?.parentElement;
     if(!bar||bar.querySelector('.owner-controls'))return;
     const box=document.createElement('div');
     box.className='owner-controls';

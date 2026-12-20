@@ -3,9 +3,10 @@
 
   const localCreator = !!window.shopwayPrivate || ['127.0.0.1', 'localhost'].includes(location.hostname);
   const creatorPages = localCreator ? [
+    ['home','Accueil','home'], ['account','Mon compte','users'],
     ['overview', 'Vue d’ensemble', 'home'], ['today', 'Mes tâches', 'receipt'], ['avatars', 'Avatars IA', 'users'],
     ['references', 'Références', 'folder'], ['studio', 'Content Studio', 'book'],
-    ['growth', 'Growth Engine', 'repeat']
+    ['tracking', 'Tracking', 'radar'], ['growth', 'Growth Engine', 'repeat']
   ] : [];
   const PAGES = [
     ...creatorPages,
@@ -215,6 +216,7 @@
   }
 
   function sidebar() {
+    if(localCreator)return window.shopwayAccount.sidebar(icon);
     const nav = PAGES.filter(([id])=>!localCreator||id!=='settings').map(([id, label, iconName]) => `${localCreator && id === 'dashboard' ? '<span class="cr-section">Commerce · Démo</span>' : ''}<button type="button" class="ws-nav-item" data-nav="${id}">
       ${icon(iconName)}<span>${label}</span>
     </button>`).join('');
@@ -334,7 +336,7 @@
 
   function currentPage() {
     const value = new URLSearchParams(location.search).get('page');
-    if (localCreator && (!value || value === 'home')) return 'today';
+    if (localCreator && !value) return 'home';
     return PAGE_META[value] ? value : 'dashboard';
   }
 
@@ -354,6 +356,10 @@
     const safe = PAGE_META[page] ? page : 'dashboard';
     const url = new URL(location.href);
     url.searchParams.set('page', safe);
+    if(localCreator && safe==='studio'){
+      if(replace&&url.searchParams.has('tab'))creatorUI.openTab(url.searchParams.get('tab'));
+      url.searchParams.set('tab',creatorUI.tab());
+    }else url.searchParams.delete('tab');
     history[replace ? 'replaceState' : 'pushState']({ page: safe }, '', url);
     const existingShell = $('.ws-app');
     const desiredShell = safe === 'dashboard' && app.dashboardDesign === 'rewards' ? 'rewards' : 'shopway';
@@ -1398,9 +1404,13 @@
     integrations: renderIntegrations, settings: renderSettings, 'admin-lab': renderAdminLab
   };
 
+  function searchMenu(initial=''){
+    closeDrawer();
+    window.shopwayAccount.search({showModal,esc,closeModal},initial);
+  }
   const creatorUI = localCreator && window.shopwayCreator({
     request, icon, esc, formField, pageTitle, toast, showModal, closeModal, navigate,
-    setContent, skeleton, errorState, app
+    setContent, skeleton, errorState, app, searchMenu
   });
   function renderPage() {
     const token = ++app.routeToken;
@@ -1410,12 +1420,14 @@
     if (shell) {
       const stats = app.page === 'dashboard' && app.dashboardDesign === 'statistics';
       shell.toggleAttribute('data-statistics', stats);
-      const theme = stats ? localStorage.getItem(STATS_THEME_KEY) || 'dark' : localStorage.getItem(THEME_KEY) || 'light';
+      shell.dataset.page=app.page;
+      if(localCreator)window.shopwayAccount.active(app.page,creatorUI.tab());
+      const theme = stats ? localStorage.getItem(STATS_THEME_KEY) || localStorage.getItem(THEME_KEY) || 'light' : localStorage.getItem(THEME_KEY) || 'light';
       document.documentElement.dataset.theme = theme;
       $('.ws-theme-icon use')?.setAttribute('href', theme === 'dark' ? '#icon-sun' : '#icon-moon');
       const search = $('[data-global-search]');
       if (search) search.placeholder = stats ? 'Rechercher dans Shopway' : 'Search products, orders and customers';
-      const desk = localCreator && ['overview', 'today'].includes(app.page);
+      const desk = localCreator && ['overview', 'today', 'tracking'].includes(app.page);
       if (desk) shell.dataset.desk = app.page;
       else delete shell.dataset.desk;
     }
@@ -1862,6 +1874,12 @@
 
   function bindEvents() {
     document.addEventListener('click', (event) => {
+      if(localCreator){
+        if(event.target.closest('[data-ac-search]'))return searchMenu();
+        const tab=event.target.closest('[data-studio-to]')?.dataset.studioTo;
+        if(tab){creatorUI.openTab(tab);return navigate('studio');}
+        if(event.target.closest('[data-nav="studio"]'))creatorUI.openTab('new');
+      }
       const nav = event.target.closest('[data-nav]');
       if (nav) { event.preventDefault(); $('[data-search-results]')?.setAttribute('hidden', ''); return navigate(nav.dataset.nav); }
       const action = event.target.closest('[data-action]');
@@ -1911,7 +1929,7 @@
       catch (error) { toggle.checked = !connected; toggle.disabled = false; toast(error.message, 'error'); }
     });
     document.addEventListener('keydown', (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); $('[data-global-search]')?.focus(); }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); if(localCreator){if(!$('dialog[open]'))searchMenu();}else $('[data-global-search]')?.focus(); }
       if (event.key === 'Escape') { $('[data-search-results]')?.setAttribute('hidden', ''); $('[data-create-menu]')?.setAttribute('hidden', ''); closeDrawer(); }
     });
     window.addEventListener('popstate', () => navigate(currentPage(), true));
