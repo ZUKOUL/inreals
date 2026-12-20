@@ -489,7 +489,7 @@ window.shopwayPerformance = function ({
     return `<article class="lp-box lp-${key}"><header><div><h2>${title}${key === 'comparison' ? `<button data-lp="report" title="Voir le tableau" aria-label="Voir le tableau des revenus et des clients">${icon('table')}</button>` : ''}</h2>
       <div class="lp-legend">${key === 'flow' ? '<span>Flux en euros</span>' : key === 'comparison' && duration(range) > 70 ? '<span>Moy. sur 7 jours</span>' : ''}${series[key].map((name, i) => (key === 'trend' ? `<span><i></i>${duration(range) > 70 ? 'Ventes sur 28 jours glissants (€)' : name}</span>` : `<button aria-pressed="true" data-lp="series" data-series="${key}-${i}"><i></i>${name}</button>`)).join('')}</div></div>
       ${control}</header>
-      <div class="lp-chart" data-plot="${key}" tabindex="0" role="group" aria-label="${title}. ${key === 'comparison' ? 'Revenus en euros à gauche, nombre de clients à droite. ' : ''}Utilise les flèches pour lire les valeurs."></div></article>`;
+      <div class="lp-chart" data-plot="${key}" tabindex="0" role="group" aria-label="${title}. Utilise les flèches pour lire les valeurs."></div></article>`;
   }
   function render() {
     const selected = current.products.find((p) => p.id === product);
@@ -557,11 +557,14 @@ window.shopwayPerformance = function ({
     const steps = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10];
     return order * (steps.find((n) => n * order >= raw) || 10);
   }
-  function scale(values, key) {
+  function scale(values, key, divisions = 5) {
     const high = Math.max(0, ...values);
-    if (key === 'comparison') {
-      const step = axisStep((high || 5) / 5);
-      return Array.from({ length: 6 }, (_, i) => i * step);
+    if (key === 'comparison' || key === 'clients') {
+      const count = key === 'clients' ? Math.min(divisions, Math.ceil(high) || 1) : divisions;
+      const step = axisStep((high || count) / count);
+      const interval = key === 'clients' ? Math.ceil(step) : step;
+      const steps = key === 'clients' ? Math.ceil(high / interval) || 1 : count;
+      return Array.from({ length: steps + 1 }, (_, i) => i * interval);
     }
     if (key === 'flow') {
       const step = axisStep(Math.max(high, -Math.min(...values), 2) / 2);
@@ -602,12 +605,23 @@ window.shopwayPerformance = function ({
       if (compare) values.push(points.map((p) => p.customers));
       if (flow) values.push(points.map((p) => -p.expense / 100));
       const valid = values.filter((_, i) => active(i)).flat();
-      // Share grid lines, not units. Keep each scale stable when the other series is hidden.
-      const ticks = scale(compare ? values[0] : valid, key);
+      // Align both series by date, with an independent zero and grid for each unit.
       const showLeft = !compare || active(0);
       const showRight = compare && active(1);
-      const customerStep = showRight ? Math.ceil(axisStep(Math.max(1, ...values[1]) / 5)) : 1;
-      const customerMax = customerStep * (ticks.length - 1);
+      const split = showLeft && showRight;
+      if (compare) {
+        const description = split
+          ? 'Revenus en euros en haut, nombre de clients en bas, aux mêmes dates.'
+          : showLeft
+            ? 'Revenus en euros.'
+            : 'Nombre de clients.';
+        node.setAttribute(
+          'aria-label',
+          `Bilan financier. ${description} Utilise les flèches pour lire les valeurs.`
+        );
+      }
+      const ticks = scale(compare ? values[0] : valid, key, split ? 3 : 5);
+      const customerTicks = showRight ? scale(values[1], 'clients', split ? 2 : 5) : [];
       const tick = (v) => compact(v) + (flow ? '' : ' €');
       const textSize = parseFloat(getComputedStyle(node).fontSize);
       const left = showLeft
@@ -616,14 +630,18 @@ window.shopwayPerformance = function ({
             Math.max(...ticks.map((t) => tick(t).replaceAll(' ', '').length)) * textSize * 0.54 + 10
           )
         : 8;
-      const right = width - (showRight ? 10 + num.format(customerMax).length * textSize * 0.65 : 5),
+      const right =
+          width - (showRight ? 10 + num.format(customerTicks.at(-1)).length * textSize * 0.65 : 5),
         top = 9,
         bottom = height - 22;
+      const gap = 18;
+      const incomeBottom = split ? top + (bottom - top - gap) * 0.6 : bottom;
+      const customerTop = split ? incomeBottom + gap : top;
       const span = right - left;
       const step = span / Math.max(1, flow ? length : length - 1);
       const x = (i) => (length === 1 ? left + span / 2 : left + step * (flow ? i + 0.5 : i));
-      const y = (v) => bottom - ((v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (bottom - top);
-      const customerY = (v) => bottom - (v / customerMax) * (bottom - top);
+      const y = (v) => incomeBottom - ((v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (incomeBottom - top);
+      const customerY = (v) => bottom - (v / customerTicks.at(-1)) * (bottom - customerTop);
       const labelsCount = Math.min(
         length,
         Math.max(
@@ -663,16 +681,16 @@ window.shopwayPerformance = function ({
           ${compare ? earningsPaint('lp-income', 0.13) + earningsPaint('lp-clients', 0.21) : ''}
           ${flow ? ['in', 'out'].map((name, i) => `<linearGradient id="lp-${name}" x1="0" x2="0" y1="${i}" y2="${1 - i}"><stop stop-color="var(--lp-${name})"/><stop offset="1" stop-color="var(--lp-${name}-pale)"/></linearGradient>`).join('') : ''}
         </defs>`;
-      content += ticks
-        .map(
-          (
-            v,
-            i
-          ) => `${showLeft ? `<text x="${left - 8}" y="${y(v)}" text-anchor="end" dy=".33em">${tick(v)}</text>` : ''}
-         ${showRight ? `<text class="lp-client-tick" x="${right + 8}" y="${y(v)}" dy=".33em">${num.format(i * customerStep)}</text>` : ''}
-         <path d="M${left} ${y(v)} H${right}"/>${compare ? '' : `<circle cx="${left}" cy="${y(v)}" r="2.2"/>`}`
-        )
-        .join('');
+      if (showLeft) {
+        for (const v of ticks) {
+          content += `<text ${compare ? 'class="lp-income-tick"' : ''} x="${left - 8}" y="${y(v)}" text-anchor="end" dy=".33em">${tick(v)}</text>
+            <path d="M${left} ${y(v)} H${right}"/>${compare ? '' : `<circle cx="${left}" cy="${y(v)}" r="2.2"/>`}`;
+        }
+      }
+      for (const v of customerTicks) {
+        content += `<text class="lp-client-tick" x="${right + 8}" y="${customerY(v)}" dy=".33em">${num.format(v)}</text>
+          <path d="M${left} ${customerY(v)} H${right}"/>`;
+      }
       content += ticksX
         .map((i) => {
           const label = axisText(i),
@@ -696,9 +714,10 @@ window.shopwayPerformance = function ({
           .join('');
       } else {
         if (active(0))
-          content += lineMarkup(values[0], x, y, bottom, compare ? 'lp-income' : 'lp-blue', compare);
+          content += lineMarkup(values[0], x, y, incomeBottom, compare ? 'lp-income' : 'lp-blue', compare);
         if (showRight) content += lineMarkup(values[1], x, customerY, bottom, 'lp-clients', true);
       }
+      if (split) content += `<line class="lp-date-guide" y1="${top}" y2="${bottom}"/>`;
       const guide = compare
         ? values
             .map((_, j) =>
@@ -712,6 +731,7 @@ window.shopwayPerformance = function ({
          ${trend ? '<circle class="lp-dot" r="4.1"/>' : ''}</svg><div class="lp-tip" role="status"></div>`;
       const tip = node.querySelector('.lp-tip'),
         line = node.querySelector('.lp-rule'),
+        dateGuide = node.querySelector('.lp-date-guide'),
         dot = node.querySelector('.lp-dot');
       if (!valid.length || (!data.totals.orders && !data.totals.visitors)) {
         node.innerHTML = '<div class="lp-message">Aucune donnée sur cette période.</div>';
@@ -726,6 +746,7 @@ window.shopwayPerformance = function ({
         line?.setAttribute('transform', `translate(${cx},0)`);
         let tipY = top + height * 0.12;
         if (compare) {
+          if (dateGuide) dateGuide.style.transform = `translateX(${cx}px)`;
           const heights = [];
           for (const marker of node.querySelectorAll('.lp-marker')) {
             const j = Number(marker.dataset.index);

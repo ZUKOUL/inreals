@@ -1047,6 +1047,13 @@
   --lp-clients: #e7a12a;
   --series: var(--lp-income);
   --lp-glow: #287fff;
+  min-height: 294px;
+}
+.lp-date-guide {
+  stroke: var(--lp-ink);
+  stroke-opacity: 0.24;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
 }
 .lp-comparison .lp-chart svg > path:not([fill]) {
   stroke: var(--lp-rule);
@@ -1086,6 +1093,9 @@
 .lp-comparison .lp-chart text {
   color: var(--lp-muted);
   font-size: calc(11.9 * var(--u));
+}
+.lp-comparison .lp-chart .lp-income-tick {
+  fill: color-mix(in srgb, var(--lp-income) 58%, var(--lp-ink));
 }
 .lp-comparison .lp-chart .lp-client-tick {
   fill: color-mix(in srgb, var(--lp-clients) 64%, var(--lp-ink));
@@ -1137,7 +1147,7 @@
 .lp-tip {
   pointer-events: none;
 }
-.lp-away :is(.lp-marker, .lp-tip) {
+.lp-away :is(.lp-marker, .lp-tip, .lp-date-guide) {
   opacity: 0;
 }
 .lp-comparison h2 {
@@ -1428,7 +1438,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .lp-comparison .lp-marker {
+  .lp-comparison :is(.lp-marker, .lp-date-guide) {
     transition:
       transform 100ms ease-out,
       opacity 160ms ease;
