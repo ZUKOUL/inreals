@@ -1,4 +1,4 @@
-/* Studio vidéo · surface sombre indépendante du thème du compte */
+/* Studio vidéo · thèmes du compte complétés dans interface.css */
 .mu{container-type:inline-size;color-scheme:dark;--muted:#a1a5ae;--pink:#ff70ca;color:#f5f6f7;font:500 13px/1.45 Inter,system-ui,sans-serif;letter-spacing:-.015em}
 .cr-page:has(.mu) .lib-nav{margin:8px 0 14px}
 .mu *{box-sizing:border-box}
@@ -256,7 +256,7 @@ html[data-theme=dark]:has(.ws-app),html[data-theme=dark] .ws-app[data-sidebar]{
 }
 html[data-theme=dark] .ws-app .ws-topbar{background:#1A1A1A}
 html[data-theme=dark] .ws-app[data-performance] .ws-workspace{--lp-page:#1A1A1A;--lp-surface:#202020;--lp-raised:#282828}
-.mu-card button.mu-open{position:relative;padding:0;cursor:zoom-in;overflow:hidden}
+.mu-card button.mu-open{position:relative;padding:0;cursor:pointer;overflow:hidden}
 .mu-open svg,.mu-viewer [aria-pressed=true] svg{color:#ff659f;fill:currentColor}
 .mu-open svg{position:absolute;top:10px;right:10px;filter:drop-shadow(0 1px 5px #000)}
 .mu-open:hover img{filter:brightness(.88)}

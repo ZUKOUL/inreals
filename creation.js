@@ -1016,11 +1016,63 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       }catch(err){toast(err.message,'error');}
       finally{processing=false;if(active())render();}
     }
+    const layoutKey='shopway:gallery:v1';
+    const layout={mode:'original',size:2,group:false,title:true,brand:true,quality:true,time:true};
+    try{
+      const saved=JSON.parse(localStorage.getItem(layoutKey));
+      for(const key of Object.keys(layout))if(typeof saved?.[key]===typeof layout[key])layout[key]=saved[key];
+    }catch{}
+    function arrangement(){
+      return `<button class="mu-layout-trigger" popovertarget="mu-layout">${sym('grid')}Disposition</button>
+       <section id="mu-layout" popover aria-label="Disposition des créations">
+        <b>Disposition des créations</b>
+        <div class="mu-formats">${[['row','Ligne'],['original','Original'],['square','Carré']].map(([key,name])=>
+          `<button data-format="${key}"><i></i>${name}</button>`).join('')}</div>
+        <div class="mu-sizing">Taille<button data-resize="-1" aria-label="Réduire">−</button><input type="range" min="0" max="4" step="1" aria-label="Taille des créations"><button data-resize="1" aria-label="Agrandir">+</button></div>
+        ${labels[tool]?'':`<div class="mu-order">Variantes<div title="Rapprocher les créations issues du même prompt"><button data-group="yes">Grouper</button><button data-group="no">Séparer</button></div></div>
+        <span>Champs</span><div class="mu-fields">${[['brand','Modèle'],['quality','Format'],['time','Temps'],['title','Titre']].map(([key,name])=>`<button data-display="${key}">${name}</button>`).join('')}</div>`}
+       </section>`;
+    }
+    function applyLayout(){
+      const box=find('#mu-layout');
+      shell.dataset.format=layout.mode;
+      shell.dataset.size=layout.size;
+      shell.style.setProperty('--shot-width',[105,137,178,239,360][layout.size]+'px');
+      for(const field of ['brand','quality','time','title'])shell.classList.toggle('hide-'+field,!layout[field]);
+      box.querySelectorAll('button').forEach(button=>{
+        const {format,resize,group,display}=button.dataset;
+        if(resize)button.disabled=layout.size+Number(resize)<0||layout.size+Number(resize)>4;
+        else button.setAttribute('aria-pressed',String(format?layout.mode===format:group?layout.group===(group==='yes'):layout[display]));
+      });
+      const range=box.querySelector('input');
+      range.value=layout.size;
+      range.style.setProperty('--progress',layout.size*25+'%');
+    }
+    function changeLayout(el){
+      const {format,resize,group,display}=el.dataset;
+      if(format)layout.mode=format;
+      else if(group){
+        layout.group=group==='yes';
+        find('.mu-gallery').innerHTML=gallery();previews();
+      }else if(display)layout[display]=!layout[display];
+      else layout.size=resize?layout.size+Number(resize):Number(el.value);
+      applyLayout();
+      try{localStorage.setItem(layoutKey,JSON.stringify(layout));}catch{}
+    }
     function gallery(){
       const refs=!!labels[tool];
       if(folder&&!folders().includes(folder))folder='';
       const list=(refs?assets.filter(a=>a.kind===tool):jobs.filter(j=>!folder||j.folder===folder).filter(j=>filter==='all'||filter==='favorites'&&j.favorite||j.status===filter||filter==='pending'&&generating(j)))
         .filter(a=>[a.name,a.model,a.draft?.scene,a.draft?.script].join(' ').toLowerCase().includes(search.toLowerCase()));
+      if(layout.group&&!refs){
+        const groups=new Map();
+        for(const item of list){
+          const key=item.draft?.scene||item.draft?.script||item;
+          if(!groups.has(key))groups.set(key,[]);
+          groups.get(key).push(item);
+        }
+        list.splice(0,list.length,...Array.from(groups.values()).flat());
+      }
       visible=refs?[]:list.filter(a=>a.status==='done'&&a.category!=='chat');
       const status={pending:'En cours',sending:'Envoi à vérifier',unknown:'Vérifie la console ArgoLink avant de relancer',failed:'Échec',expired:'Expirée',done:'Terminée'};
       if(!list.length)return `<div class="mu-empty"><div><i></i><i>${sym(refs?tools[tool][1]:'play')}</i><i></i></div>
@@ -1049,7 +1101,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         ${tool==='video'?(current?composer():video()):refs?reference():plugins()}</div>
         <div class="mu-right">
           <div class="mu-toolbar">${pick()}
-          <button data-mu="models" class="mu-library">${sym('grid')}Modèles</button>
+          ${arrangement()}
           ${refs?'':`<select aria-label="Filtrer les créations" data-filter><option value="all">Toutes</option><option value="favorites">Favoris</option><option value="pending">En cours</option><option value="done">Terminées</option><option value="failed">Échecs</option></select>`}
           <label>${sym('search')}<input type="search" aria-label="Rechercher dans la galerie" placeholder="Rechercher" value="${esc(search)}"></label></div>
           ${error?`<div class="mu-notice" role="alert"><span>${esc(error)}</span><button data-mu="retry">Réessayer</button></div>`:''}
@@ -1057,6 +1109,14 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           <div class="mu-batch" role="toolbar" aria-label="Actions sur la sélection" hidden></div>
           <div class="mu-gallery">${gallery()}</div>
         </div>`;
+      applyLayout();
+      const box=find('#mu-layout');
+      box.onbeforetoggle=e=>{
+        if(e.newState!=='open')return;
+        const rect=find('.mu-layout-trigger').getBoundingClientRect();
+        box.style.left=Math.max(8,Math.min(rect.left,innerWidth-270))+'px';
+        box.style.top=Math.max(8,Math.min(rect.bottom+8,innerHeight-350))+'px';
+      };
       countPrompt();
       if(find('[data-filter]'))find('[data-filter]').value=filter;
       previews();
@@ -1199,6 +1259,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       if(labels[tool])upload(e.dataTransfer.files[0]);};
     root.oncompositionend=e=>{if(e.target===scene())syncScene(e.target);};
     root.oninput=e=>{
+      if(e.target.closest('#mu-layout'))return changeLayout(e.target);
       const el=e.target;
       if(dialog.contains(el))return;
       if(el.closest('.mu-mentions')){menu.query=el.value;updateOptions();return;}
@@ -1250,6 +1311,9 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       submit('Generate',key,{confirmed:true,draft:snapshot},{model:'muse-video-2',category:'video',name:'Muse Video 2',draft:snapshot});
     }
     root.onclick=e=>{
+      const control=e.target.closest('#mu-layout button');
+      if(control)return changeLayout(control);
+      if(e.target.closest('.mu-layout-trigger'))return;
       const b=e.target.closest('button');
       if(!b||dialog.contains(b))return;
       if(b.dataset.pick){
