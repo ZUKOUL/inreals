@@ -190,9 +190,10 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       <p class="mu-caption">${m.voiceRef?'Voix avec image · '+m.voiceRef.min+' à '+m.voiceRef.max+' s':m.category==='video'?'Ce modèle est en texte seul. Pour utiliser la voix du personnage, choisis un modèle marqué « Voix ».':'Seul le texte sera envoyé à '+esc(m.name)+'.'}${m.maxPrompt?' · '+m.maxPrompt.toLocaleString('fr-FR')+' caractères max.':''}</p>
       ${m.ratios.length?`<div class="mu-options"><label>Format · ${esc(m.resolution)}<select data-field="format">${options(m.ratios,other.ratio)}</select></label>
         ${m.min?`<label>Secondes<select data-field="seconds">${options(choices(m),other.duration)}</select></label>`:''}</div>`:''}
-      <footer><button class="mu-primary" data-mu="other" ${busy?'disabled':''}>${sym('spark')}${busy?'Génération…':'Générer'+(m.rate&&m.category!=='audio'?' · '+quote(m):'')}</button></footer>`;
+      ${m.rate==null||m.category==='audio'?`<small class="mu-caption">${quote(m)} · <a target="_blank" rel="noreferrer" href="https://argolink.io/fr/models/${esc(m.id)}">Voir le tarif ↗</a></small>`:''}
+      <footer><button type="button" class="mu-primary" data-mu="other" title="Génération payante sur ArgoLink · ${quote(m)}"  ${busy?'disabled':''}>${sym('spark')}${busy?'Génération…':'Générer'+(m.rate!=null&&m.category!=='audio'?' · '+quote(m):' · payant')}</button></footer>`;
     }
-    function confirmOther(){
+    function generateOther(){
       if(!connected)return show('plugins');
       if(!other.prompt.trim())return find('[data-field=other]').focus();
       const m=current,key=crypto.randomUUID(),body={...other,model:m.id,confirmed:true};
@@ -203,18 +204,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         body.references={portrait:d.portrait,room:d.room,voice:d.voice};
       }
       if(m.maxPrompt&&[...body.prompt.trim()].length>m.maxPrompt)return toast('Ce modèle accepte '+m.maxPrompt+' caractères. Le texte est conservé.','error');
-      dialog.innerHTML=`<form method="dialog"><h2>Confirmer la génération</h2><p>${esc(m.name)} · ${esc(m.id)}</p>
-      <p>${esc([other.ratio,m.resolution,other.duration?other.duration+' s':''].filter(Boolean).join(' · '))}</p>
-      <p>${refs.length?'Envoi à ArgoLink du texte et des références suivantes · '+esc(refs.map(a=>a.name).join(' · ')):'Envoi du texte seul à ArgoLink.'} Les fichiers sont accessibles aux personnes qui possèdent leur lien.</p>
-      <a target="_blank" rel="noreferrer" href="https://argolink.io/fr/models/${esc(m.id)}">Vérifier le tarif ↗</a>
-      <label><input required type="checkbox"> Je dispose des droits nécessaires et j’autorise cette dépense · ${quote(m)}</label>
-      <div><button formnovalidate value="cancel">Annuler</button><button class="mu-primary" value="ok">Générer</button></div></form>`;
-      dialog.returnValue='';
-      dialog.onclose=()=>{
-        if(dialog.returnValue!=='ok'||!active())return;
-        submit('Create',key,body,{model:m.id,category:m.category,name:m.name,draft:{...body.references,scene:body.prompt,ratio:body.ratio,duration:body.duration||null}});
-      };
-      dialog.showModal();
+      submit('Create',key,body,{model:m.id,category:m.category,name:m.name,draft:{...body.references,scene:body.prompt,ratio:body.ratio,duration:body.duration||null}});
     }
     function result(a){
       if(a.category==='chat')return `<pre>${esc(a.text)}</pre>`;
@@ -249,7 +239,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       <button class="mu-row" data-mu="output" aria-expanded="${openOutput}"><i>${sym('sliders')}</i><span><small>Sortie</small>${d.ratio} &nbsp;|&nbsp; 720p &nbsp;|&nbsp; ${d.duration} s</span>${sym(openOutput?'chevron-down':'chevron-right')}</button>
       ${openOutput?`<div class="mu-options"><label>Format<select data-field="ratio">${options(['9:16','16:9','1:1','4:3','3:4','21:9'],d.ratio)}</select></label><label>Durée en secondes<select data-field="duration">${options(Array.from({length:27},(_,i)=>i+4),d.duration)}</select></label></div>`:''}
       <footer><div class="mu-step"><button data-mu="less" aria-label="Retirer une seconde" ${d.duration===4?'disabled':''}>−</button>${d.duration} s<button data-mu="more" aria-label="Ajouter une seconde" ${d.duration===30?'disabled':''}>+</button></div>
-      <button class="mu-primary" data-mu="review" ${busy?'disabled':''}>${sym('spark')}${busy?'Envoi…':'Générer · ≈ '+price(d)}</button></footer>`;
+      <button type="button" class="mu-primary" data-mu="review" title="Génération payante sur ArgoLink avec le texte et les références sélectionnées" ${busy?'disabled':''}>${sym('spark')}${busy?'Envoi…':'Générer · ≈ '+price(d)}</button></footer>`;
     }
     function plugins(){
       return `<div class="mu-info"><i>${mark}</i><h2>ArgoLink</h2><p>${connected?'Clé enregistrée sur ce Mac.':'Utilise ta clé personnelle pour Muse Video 2.'}</p>
@@ -732,12 +722,16 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       }));
       tick();schedule();
     }
+    let lastSubmission=-Infinity;
     function submit(op,key,body,stub){
+      // Un double clic ne doit pas créer deux tâches, même si le relais répond immédiatement.
+      const now=performance.now();
+      if(busy||now-lastSubmission<700)return;
+      lastSubmission=now;
       jobs.unshift({id:key,at:Date.now(),status:'sending',local:true,...stub});
       search='';filter='all';
       run(async()=>{
         try{
-          if(op==='Generate')await save();
           const j=await mac(op,key,body);
           jobs=jobs.map(a=>a.id===key?j:a);
           schedule(500);
@@ -816,29 +810,19 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       d[k]=k==='duration'?Number(el.value):k==='sound'?el.checked:el.value;
       changed();render();
     };
-    async function review(){
+    async function generateMuse(){
       if(!connected)return show('plugins');
       if(!d.scene.trim()&&!d.script.trim()){find('textarea').focus();return toast('Décris la scène ou ajoute un dialogue.');}
       if(d.voice&&!d.portrait&&!d.room&&!d.images.length)return toast('Ajoute une image avec la voix.');
       if(!d.sound&&(d.script.trim()||d.voice))return toast('Active le son pour le dialogue ou la voix.');
+      const snapshot=structuredClone(d);
       await save();
-      if(!active()||dialog.open||dirty||tool!=='video'||current||busy)return;
+      if(!active()||dialog.open||dirty||tool!=='video'||current||busy||JSON.stringify(d)!==JSON.stringify(snapshot))return;
       if(promptBytes>40000)return toast('Muse accepte 40 000 octets. Raccourcis le prompt complet.','error');
       const unknown=tokens(d.scene).find(t=>!['image','audio'].includes(t)&&!assets.some(a=>selected(a)&&a.tag?.toLowerCase()===t));
       if(unknown)return toast('Choisis @'+unknown+' dans la liste. Un personnage et un environnement par scène.');
-      const snapshot=structuredClone(d),key=crypto.randomUUID();
-      dialog.innerHTML=`<form method="dialog"><h2>Confirmer la génération</h2>
-      <p>${esc(name)} · Muse Video 2 (muse-video-2) · ${d.duration} s · ${d.ratio} · 720p</p>
-      <p>${esc(assets.filter(selected).map(a=>a.name).join(' · ')||'Sans référence')}</p>
-      <p>Le texte et ces fichiers seront envoyés à ArgoLink. Les liens des fichiers et du résultat sont accessibles pendant 7 jours à quiconque les possède.</p>
-      <label><input type="checkbox" required> Je dispose des droits sur ces références et j’autorise cette dépense estimée à ${price(d)}.</label>
-      <div><button formnovalidate value="cancel">Annuler</button><button class="mu-primary" value="ok">Générer · ≈ ${price(d)}</button></div></form>`;
-      dialog.returnValue='';
-      dialog.onclose=()=>{
-        if(dialog.returnValue!=='ok'||!active())return;
-        submit('Generate',key,{confirmed:true,draft:snapshot},{model:'muse-video-2',category:'video',name:'Muse Video 2',draft:snapshot});
-      };
-      dialog.showModal();
+      const key=crypto.randomUUID();
+      submit('Generate',key,{confirmed:true,draft:snapshot},{model:'muse-video-2',category:'video',name:'Muse Video 2',draft:snapshot});
     }
     root.onclick=e=>{
       const b=e.target.closest('button');
@@ -890,7 +874,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         el.hidden=!el.hidden;b.setAttribute('aria-expanded',String(!el.hidden));return;
       }
       if(mu==='models')return picker(tool==='images'?'image':tool==='voice'?'audio':current?.category||'video');
-      if(mu==='other')return confirmOther();
+      if(mu==='other')return generateOther();
       if(mu==='plugins')return show('plugins');
       if(mu==='retry')return load();
       if(mu==='connect')return run(async()=>{
@@ -900,7 +884,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       if(mu==='disconnect'&&confirm('Retirer la clé ArgoLink du Mac pour tous les profils de cet espace ?'))return run(async()=>{
         await mac('Disconnect');connected=false;
       });
-      if(mu==='review')return review();
+      if(mu==='review')return generateMuse();
       if(mu==='mode'){
         dialog.innerHTML=`<form method="dialog"><h2>Mode vidéo</h2>
           <button value="text">Texte seul</button>
