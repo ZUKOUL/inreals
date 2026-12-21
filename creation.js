@@ -99,6 +99,15 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         if(!active()||!node.isConnected)return;
         if(!urls.has(id))urls.set(id,URL.createObjectURL(blob));
       }
+      if(node.matches('.mu-shot video'))node.onloadedmetadata=()=>{
+        const duration=node.parentElement.querySelector('[data-duration]');
+        if(duration&&Number.isFinite(node.duration))duration.textContent=formatTime(Math.round(node.duration));
+        if(duration&&node.videoHeight&&!duration.nextSibling)duration.after(' '+Math.min(node.videoHeight,node.videoWidth)+'p');
+      };
+      if(node.matches('.mu-shot img[data-job]'))node.onload=()=>{
+        const tag=node.parentElement.querySelector('.mu-caption span');
+        if(tag&&!tag.textContent.trim())tag.append(node.naturalWidth+'×'+node.naturalHeight);
+      };
       node.src=urls.get(id);
       const dl=node.closest('.mu-card')?.querySelector('[download]');
       if(dl)dl.href=node.src;
@@ -109,7 +118,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         media(target).catch(()=>target.title='Aperçu indisponible');
       }
     });
-    function previews(){tick();observer.disconnect();root.querySelectorAll('[data-media]:not([src])').forEach(n=>observer.observe(n));}
+    function previews(){syncBar();tick();observer.disconnect();root.querySelectorAll('[data-media]:not([src])').forEach(n=>observer.observe(n));}
     const cleanup=stop;
     stop=()=>{observer.disconnect();cleanup();};
     const toolBtn=k=>`<button data-tool="${k}" aria-pressed="${(tool==='video'&&current?({image:'images',audio:'voice'})[current.category]||'video':tool)===k}">${sym(tools[k][1])}${tools[k][0]}</button>`;
@@ -851,6 +860,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           <section><header>Prompt <button data-copy>Copier</button></header><p>${esc(prompt)}</p></section>
           ${refs.length?`<section><header>Références</header>${refs.map(a=>`<img data-media="${a.id}" alt="${esc(a.name)}" title="${esc(a.name)}">`).join('')}</section>`:''}
           <section><header>Détails</header>${[['Modèle',j.name||j.model||'Muse Video 2'],['Format',draft.ratio],['Résolution',draft.resolution],['Durée',draft.duration?draft.duration+' s':''],['Création',new Date(j.at).toLocaleString('fr-FR')]].filter(r=>r[1]).map(([label,value])=>`<div>${label}<b>${esc(value)}</b></div>`).join('')}</section></div>
+          ${j.category==='video'?`<button data-clean="${j.id}">Nettoyer la vidéo</button>`:['image/jpeg','image/png'].includes(j.mime)?`<div class="mu-from"><button data-attach="portrait" data-id="${j.id}">+ Personnage</button><button data-attach="room" data-id="${j.id}">+ Décor</button></div>`:''}
           <button data-again>${sym('repeat')} Réutiliser le prompt</button></aside>`;
         const q=s=>panel.querySelector(s),status=q('[role=status]');
         const node=q('[data-job]'),download=q('a');
@@ -866,6 +876,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           catch{status.textContent='Copie indisponible. Sélectionne le texte du prompt.';}
         };
         q('[data-again]').onclick=()=>{panel.close();find('[data-reuse="'+j.id+'"]')?.click();find('.mu-left').scrollIntoView({block:'start'});};
+        panel.querySelectorAll('[data-clean],[data-attach]').forEach(button=>button.onclick=()=>panel.close());
         q('[data-trash]').onclick=()=>q('[data-confirm]').hidden=false;
         q('[data-cancel]').onclick=()=>q('[data-confirm]').hidden=true;
         async function update(remove){
@@ -889,7 +900,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         q('[data-fav]').onclick=()=>update(false);
         q('[data-erase]').onclick=()=>update(true);
       }
-      panel.onclick=e=>e.stopPropagation();
+      panel.onclick=e=>{if(!e.target.closest('[data-clean],[data-attach]'))e.stopPropagation();};
       panel.onkeydown=e=>{
         if(e.target.matches('video,audio'))return;
         if(e.key==='ArrowRight')display(index+1);
@@ -899,9 +910,116 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       display(index);
       panel.showModal();
     }
+
+    const picks=new Set();
+    let folder='',processing=false;
+    const brands=[
+      [/kling/,'kling'],[/muse|meta\b|llama/,'meta'],[/veo|imagen|google|banana|gemini/,'google'],
+      [/sora|gpt|openai|dall.e/,'openai'],[/seed|bytedance|jimeng/,'bytedance'],[/wan\d|wan\b|alibaba/,'alibaba'],
+      [/grok|xai/,'grok'],[/hailuo/,'hailuo'],[/minimax/,'minimax'],[/flux|black forest/,'flux'],
+      [/hunyuan|tencent/,'hunyuan'],[/stability|stable diffusion/,'stability'],[/firefly/,'adobe'],
+      ...['runway','luma','pika','midjourney','qwen','recraft','ideogram','elevenlabs','deepseek'].map(k=>[new RegExp(k),k])
+    ];
+    const folders=()=>[...new Set(jobs.map(j=>j.folder).filter(Boolean))].sort();
+    const timing=j=>j.generationMs??(j.completedAt?j.completedAt-j.at:null);
+    const quality=j=>String(j.draft.resolution||(/muse-video-2/.test(j.model)?'720p':'')).replace(/k$/,'K');
+    const formatTime=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
+    function compactCard(j){
+      const id=j.id,video=j.category==='video',d=j.draft;
+      const title=j.name||j.model||j.provider||'Création';
+      const brand=brands.find(([rx])=>rx.test([title,j.model,j.provider].join(' ').toLowerCase()))?.[1];
+      const logo=brand?`<img class="mu-brand" src="/public/gallery/${brand}.svg" alt="${brand}">`:`<span>${esc((j.provider||title).slice(0,2))}</span>`;
+      const prompt=(d.scene||d.script||title).split(/(?<=[.!?])\s|\n/)[0];
+      const picked=picks.has(id);
+      const time=timing(j);
+      return `<article class="mu-card mu-shot" data-shot="${id}" data-picked="${picked}">
+        <button class="mu-open" data-view="${id}" aria-label="Agrandir ${video?'la vidéo':'l’image'}">
+          ${video?`<video muted playsinline preload="metadata" data-job data-media="${id}"></video>`:result(j)}
+          <span class="mu-caption" title="${esc(title)}">${logo}
+            <span>${sym(video?'video':'media')}${video?`<span data-duration>${d.duration?formatTime(d.duration):''}</span>`:''}${esc(quality(j))}</span>
+            ${time!=null?`<span title="Temps de génération">${sym('clock')}${elapsed(Math.round(time/1000))}</span>`:''}
+          </span>
+        </button>
+        <button data-pick="${id}" aria-label="Sélectionner ${esc(prompt.slice(0,50))}" aria-pressed="${picked}">${picked?sym('check'):''}</button>
+        <footer><span>${esc(prompt)}</span><div>
+          <button data-reuse="${id}" aria-label="Reprendre les réglages" title="Reprendre les réglages">${sym('repeat')}</button>
+          <button data-like="${id}" aria-label="Favori" title="Favori" aria-pressed="${!!j.favorite}">${sym('heart')}</button>
+          <a download="Shopway-${id}.${suffix(j)}" aria-label="Télécharger" title="Télécharger">${sym('download')}</a>
+        </div></footer>
+      </article>`;
+    }
+    function syncBar(){
+      const bar=find('.mu-batch');
+      if(!bar)return;
+      const chosen=visible.filter(j=>picks.has(j.id));
+      for(const id of picks)if(!chosen.some(j=>j.id===id))picks.delete(id);
+      bar.hidden=!chosen.length;
+      root.classList.toggle('mu-picking',!!chosen.length);
+      if(!chosen.length)return;
+      const all=chosen.every(j=>j.favorite);
+      bar.innerHTML=`<strong>${chosen.length}</strong>${[
+        ['all','check','Tout sélectionner'],['download','download','Télécharger'],['folder','folder','Classer dans un dossier'],
+        ['duplicate','copy','Dupliquer'],['favorite','heart',all?'Retirer des favoris':'Ajouter aux favoris'],
+        ['pdf','file-down','Exporter en PDF'],['delete','trash','Supprimer'],['clear','cross','Désélectionner']
+      ].map(([k,i,label])=>`<button data-batch="${k}" aria-label="${label}" title="${label}" ${processing?'disabled':''}>${sym(i)}${k==='pdf'?'<small>PDF</small>':''}</button>`).join('')}`;
+    }
+    function redraw(){
+      find('.mu-gallery').innerHTML=gallery();previews();
+    }
+    function saveBlob(blob,name){
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);a.download=name;a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    }
+    async function batch(action,items){
+      if(processing||!items.length)return;
+      if(action==='all'||action==='clear'){
+        picks.clear();
+        if(action==='all')visible.forEach(j=>picks.add(j.id));
+        redraw();return;
+      }
+      let dest='';
+      if(action==='folder'||action==='delete'){
+        const move=action==='folder';
+        dialog.onclose=null;dialog.oncancel=null;
+        dialog.innerHTML=`<form class="mu-person"><header><h2>${move?'Classer dans un dossier':'Supprimer la sélection ?'}</h2><button type="button" aria-label="Fermer">${sym('cross')}</button></header>
+          ${move?`<label>Dossier existant<select><option value="">Aucun dossier</option>${folders().map(n=>`<option>${esc(n)}</option>`).join('')}</select></label>
+          <label>Nouveau dossier<input maxlength="64" placeholder="Nom du dossier"></label>`:`<p>Les fichiers sélectionnés (${items.length}) seront supprimés définitivement du Mac.</p>`}
+          <button class="mu-primary">${move?'Appliquer':'Supprimer'}</button></form>`;
+        const form=dialog.querySelector('form');
+        form.querySelector('button').onclick=()=>dialog.close('cancel');
+        dialog.returnValue='';
+        form.onsubmit=e=>{e.preventDefault();if(move)dest=form.querySelector('input').value.trim()||form.querySelector('select').value;dialog.close('apply');};
+        await new Promise(resolve=>{dialog.addEventListener('close',resolve,{once:true});dialog.showModal();});
+        if(!active()||dialog.returnValue!=='apply')return;
+      }
+      processing=true;syncBar();
+      try{
+        if(action==='download'||action==='pdf'){
+          await window.shopwayExport(items,action,movie,suffix,saveBlob);
+          return;
+        }
+        const favorite=!items.every(j=>j.favorite);
+        for(const j of items){
+          if(!active())break;
+          if(action==='favorite')j.favorite=(await mac('Favorite',j.id,{favorite})).favorite;
+          if(action==='folder')j.folder=(await mac('Folder',j.id,{folder:dest})).folder;
+          if(action==='duplicate')jobs.unshift(await mac('Duplicate',j.id));
+          if(action==='delete'){
+            await mac('RemoveJob',j.id,{confirmed:true});
+            jobs=jobs.filter(a=>a.id!==j.id);
+            URL.revokeObjectURL(urls.get(j.id));urls.delete(j.id);movies.delete(j.id);
+          }
+          picks.delete(j.id);
+        }
+        if(action==='folder')folder=dest;
+      }catch(err){toast(err.message,'error');}
+      finally{processing=false;if(active())render();}
+    }
     function gallery(){
       const refs=!!labels[tool];
-      const list=(refs?assets.filter(a=>a.kind===tool):jobs.filter(j=>filter==='all'||filter==='favorites'&&j.favorite||j.status===filter||filter==='pending'&&generating(j)))
+      if(folder&&!folders().includes(folder))folder='';
+      const list=(refs?assets.filter(a=>a.kind===tool):jobs.filter(j=>!folder||j.folder===folder).filter(j=>filter==='all'||filter==='favorites'&&j.favorite||j.status===filter||filter==='pending'&&generating(j)))
         .filter(a=>[a.name,a.model,a.draft?.scene,a.draft?.script].join(' ').toLowerCase().includes(search.toLowerCase()));
       visible=refs?[]:list.filter(a=>a.status==='done'&&a.category!=='chat');
       const status={pending:'En cours',sending:'Envoi à vérifier',unknown:'Vérifie la console ArgoLink avant de relancer',failed:'Échec',expired:'Expirée',done:'Terminée'};
@@ -912,7 +1030,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       return `<div class="mu-grid">${list.map(a=>refs?`<article class="mu-card" data-chosen="${selected(a)}">
           ${a.kind==='voice'?`<audio controls data-media="${a.id}"></audio>`:`<button data-select="${a.id}">${thumb(a)}</button>`}
           <b>${esc(a.name)}</b>${kinds[a.kind]?`<small>${esc(fullTag(a))}${a.voiceId?' · '+esc(asset(a.voiceId)?.name||''):''}</small>`:''}<div><button data-select="${a.id}">${selected(a)?sym('check')+' Retirer':'Utiliser'}</button>${kinds[a.kind]?`<button data-edit-ref="${a.id}" aria-label="Modifier ${esc(a.name)}">${sym('pencil')}</button>`:''}<button data-delete="${a.id}" title="Supprimer du Mac">${sym('trash')}</button></div>
-        </article>`:`<article class="mu-card">
+        </article>`:a.status==='done'&&['video','image'].includes(a.category)?compactCard(a):`<article class="mu-card">
           ${a.status==='done'&&a.category==='image'?`<button class="mu-open" data-view="${a.id}" aria-label="Agrandir l’image">${result(a)}${a.favorite?sym('heart'):''}</button>`:a.status==='done'?result(a):generating(a)?waitingCard(a):`<div class="mu-status">${sym('video')}${status[a.status]}</div>`}
           <b>${esc(a.draft.scene||a.draft.script)}</b>
           <small>${esc(a.name||'Muse Video 2')} · ${new Date(a.at).toLocaleDateString('fr-FR')}${a.draft.duration?' · '+a.draft.duration+' s':''} ${esc(a.draft.ratio||'')} ${esc(a.draft.resolution?.toUpperCase()||'')}</small>
@@ -935,6 +1053,8 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           ${refs?'':`<select aria-label="Filtrer les créations" data-filter><option value="all">Toutes</option><option value="favorites">Favoris</option><option value="pending">En cours</option><option value="done">Terminées</option><option value="failed">Échecs</option></select>`}
           <label>${sym('search')}<input type="search" aria-label="Rechercher dans la galerie" placeholder="Rechercher" value="${esc(search)}"></label></div>
           ${error?`<div class="mu-notice" role="alert"><span>${esc(error)}</span><button data-mu="retry">Réessayer</button></div>`:''}
+          ${!refs&&folders().length?`<select data-folder aria-label="Dossier de la galerie"><option value="">Tous les dossiers</option>${folders().map(n=>`<option ${folder===n?'selected':''}>${esc(n)}</option>`).join('')}</select>`:''}
+          <div class="mu-batch" role="toolbar" aria-label="Actions sur la sélection" hidden></div>
           <div class="mu-gallery">${gallery()}</div>
         </div>`;
       countPrompt();
@@ -1104,6 +1224,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       if(el.hasAttribute('data-photo-files')||el.type==='file'&&tool==='images'&&imageMode())return addPhotos([...el.files]);
       if(el.type==='file')return upload(el.files[0]);
       if(k==='photo-ratio'||k==='photo-resolution'){photo[k.slice(6)]=el.value;render();return;}
+      if(el.hasAttribute('data-folder')){folder=el.value;render();return;}
       if(el.hasAttribute('data-filter')){filter=el.value;render();return;}
       if(!k||el.tagName==='TEXTAREA')return;
       if(k==='format'||k==='seconds'){
@@ -1131,6 +1252,17 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     root.onclick=e=>{
       const b=e.target.closest('button');
       if(!b||dialog.contains(b))return;
+      if(b.dataset.pick){
+        if(processing)return;
+        const id=b.dataset.pick;
+        if(picks.has(id))picks.delete(id);else picks.add(id);
+        b.setAttribute('aria-pressed',String(picks.has(id)));
+        b.closest('article').dataset.picked=String(picks.has(id));
+        b.innerHTML=picks.has(id)?sym('check'):'';
+        return syncBar();
+      }
+      if(b.dataset.like)return batch('favorite',jobs.filter(j=>j.id===b.dataset.like));
+      if(b.dataset.batch)return batch(b.dataset.batch,visible.filter(j=>b.dataset.batch==='all'||picks.has(j.id)));
       const {mu,tool:k,select,delete:remove,reuse}=b.dataset;
       if(k){
         if(busy)return;
@@ -1185,6 +1317,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       });
       if(b.dataset.view)return viewer(b.dataset.view);
       if(reuse){
+        find('.mu-left').scrollIntoView({block:'start'});
         const job=jobs.find(j=>j.id===reuse);
         if(job.model&&job.model!=='muse-video-2')return picker(job.category,false,job);
         current=null;
