@@ -186,3 +186,29 @@
 .mu-card:nth-child(even) .mu-flow i:nth-of-type(3){animation-delay:-.5s}
 .mu-card .mu-flow:has(img) i{opacity:calc(var(--wash)*.68)}
 .mu-card .mu-flow:has(img):before{opacity:calc(var(--wash)*.45)}
+
+.mu-left nav [data-tool=portrait]{flex:1.55}
+.mu .mu-pad [data-bytes]{padding:4px 8px;font-size:11px;text-align:right}
+.mu .mu-pad .mu-over{color:#ff95c3}
+.mu-dialog:has(.mu-person){width:440px;max-width:94vw;max-height:92dvh;overflow:auto;overscroll-behavior:contain}
+.mu-dialog .mu-person{min-width:0;grid-template-columns:minmax(0,1fr);gap:12px}
+.mu-person label{gap:6px}
+.mu-person label input{height:auto}
+.mu-person select{width:100%;padding:10px;border-radius:10px;border:1px solid #3c3e44;background:#141518}
+.mu-person .mu-voice{min-width:0;margin:0;padding:12px;border:1px solid #41353e;border-radius:14px;background:linear-gradient(145deg,#241a22,#191a1d);display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.mu-voice legend{padding:0 6px;color:#ff9bd9;font-weight:600}
+.mu-voice legend svg{display:inline-block;vertical-align:middle;margin-right:4px}
+.mu-voice>div{display:flex;gap:6px}
+.mu-voice>div :is(label,button){position:relative;flex:1;text-align:center;padding:10px 4px;background:#303035;border-radius:10px;font-size:12px;font-weight:550;overflow:hidden}
+.mu-voice label:focus-within{outline:2px solid #ff84d1}
+.mu-voice label input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.mu-voice [data-record]{background:#4b233d;color:#ffbde6}
+.mu-voice [data-record][aria-pressed=true]{background:#a7234b;color:white}
+.mu-voice [role=status]{color:#ffbde6;overflow-wrap:anywhere}
+.mu-voice [role=status]:empty,.mu-voice audio[hidden]+button{display:none}
+.mu-voice audio{width:100%;height:38px}
+.mu-voice [data-unlink]{font-size:12px;color:#c1bdc4;padding:3px}
+.mu-audit video{width:100%;max-height:32dvh;object-fit:contain;background:#0d0e10;border-radius:12px}
+.mu-audit [data-external]{font-size:12px;color:#b9bbc2}
+.mu-audit [role=status]{overflow-wrap:anywhere;min-width:0}
+@media(max-width:480px){.mu-dialog:has(.mu-person){padding:15px}.mu-voice>div{flex-direction:column}}

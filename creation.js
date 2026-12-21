@@ -2,9 +2,9 @@
 window.shopwayCreation=function({library,profile,icon,esc,toast}){
   const tools={
     video:['Vidéo','video'], images:['Image','media'], room:['Décor','world'],
-    portrait:['Avatar','users'], voice:['Audio','audio'], plugins:['Plugins','link']
+    portrait:['Personnage','users'], voice:['Audio','audio'], plugins:['Plugins','link']
   };
-  const labels={portrait:'Portrait',room:'Décor',voice:'Voix',images:'Images'};
+  const labels={portrait:'Personnage',room:'Décor',voice:'Voix',images:'Images'};
   const paths={
     video:'M3 8a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z M16 10l5-3v10l-5-3',
     audio:'M3 10v4m4-8v12m5-15v18m5-14v10m4-8v6',
@@ -29,16 +29,28 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
     const active=()=>root.isConnected&&profile()?.id===who;
     let tool='video',d=empty(),assets=[],jobs=[],scenes=[],connected=false,ready=false,loading=true,error='',busy=false;
     let search='',filter='all',timer,saveTimer,dirty=false,openOutput=false;
-    const urls=new Map(),fetching=new Map();
+    const urls=new Map(),fetching=new Map(),movies=new Map();
     const mac=(op,id='',data={},extra={})=>library.mac('muse'+op,who,id,data,extra);
     const asset=k=>assets.find(a=>a.id===k);
     const selected=a=>a.kind==='images'?d.images.includes(a.id):d[a.kind]===a.id;
+    let promptBytes=null;
+    function countPrompt(){
+      const field=find('[data-bytes]');
+      if(!field)return;
+      const bytes=promptBytes??new TextEncoder().encode(d.scene+d.script).length;
+      field.hidden=bytes<2000;
+      field.classList.toggle('mu-over',bytes>40000);
+      field.textContent=(promptBytes===null?'Texte':'Prompt complet')+' · '+bytes.toLocaleString('fr-FR')+' / 40 000 octets'+(bytes>40000?' · Trop long pour Muse, texte conservé':'');
+    }
     function save(){
       clearTimeout(saveTimer);
       if(!ready||!dirty)return pendingWrites.get(who);
       dirty=false;
       const snapshot=structuredClone(d);
-      const next=Promise.resolve(pendingWrites.get(who)).then(()=>mac('Save','',snapshot)).catch(e=>{
+      const next=Promise.resolve(pendingWrites.get(who)).then(()=>mac('Save','',snapshot)).then(r=>{
+        if(!active()||dirty||pendingWrites.get(who)!==next)return;
+        promptBytes=r.bytes??null;countPrompt();
+      }).catch(e=>{
         if(active()){dirty=true;toast('Brouillon non enregistré. '+e.message,'error');}
       });
       pendingWrites.set(who,next);
@@ -46,6 +58,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
     }
     function changed(){
       dirty=true;
+      promptBytes=null;countPrompt();
       clearTimeout(saveTimer);
       saveTimer=setTimeout(save,400);
     }
@@ -57,19 +70,29 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
     document.addEventListener('keydown',onKey);
     const outside=e=>{if(menu&&!e.target.closest('.mu-mentions'))hideMenu();if(!e.target.closest('.mu-launch'))closeTools();};
     document.addEventListener('pointerdown',outside);
+    let disposeDialog=()=>{};
     stop=()=>{
+      disposeDialog();
       document.removeEventListener('keydown',onKey);
       document.removeEventListener('pointerdown',outside);
       save();
       clearInterval(clock);clearTimeout(timer);
       urls.forEach(url=>URL.revokeObjectURL(url));
-      urls.clear();
+      urls.clear();movies.clear();
     };
+    async function movie(id){
+      if(movies.has(id))return movies.get(id);
+      if(!fetching.has(id))fetching.set(id,mac('Movie',id).finally(()=>fetching.delete(id)));
+      const blob=await fetching.get(id);
+      if(active())movies.set(id,blob);
+      return blob;
+    }
     async function media(node){
       const id=node.dataset.media;
       if(!urls.has(id)){
-        if(!fetching.has(id))fetching.set(id,mac(node.hasAttribute('data-job')?'Movie':'Asset',id).finally(()=>fetching.delete(id)));
-        const blob=await fetching.get(id);
+        const isJob=node.hasAttribute('data-job');
+        if(!isJob&&!fetching.has(id))fetching.set(id,mac('Asset',id).finally(()=>fetching.delete(id)));
+        const blob=await (isJob?movie(id):fetching.get(id));
         if(!active()||!node.isConnected)return;
         if(!urls.has(id))urls.set(id,URL.createObjectURL(blob));
       }
@@ -100,6 +123,15 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
     function chooseModel(m,draft){
       current=m.id==='muse-video-2'?null:m;
       if(current){
+        if(m.voiceRef&&draft&&'portrait' in draft){
+          if([draft.portrait,draft.room,draft.voice].some(k=>k&&!asset(k))){
+            current=null;return toast('Certaines références ont été supprimées.');
+          }
+          assign('portrait',draft.portrait);d.room=draft.room;
+          d.voice=draft.voice||asset(d.portrait)?.voiceId||null;
+          if(d.voice)d.sound=true;
+          changed();
+        }
         const durations=choices(m);
         other={prompt:draft?.scene??other.prompt,ratio:m.ratios.includes(draft?.ratio)?draft.ratio:m.ratios.includes('9:16')?'9:16':m.ratios[0]||'',
           duration:durations.includes(draft?.duration)?draft.duration:durations.includes(5)?5:durations[0]||0};
@@ -135,7 +167,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         dialog.querySelectorAll('[data-cat]').forEach(el=>el.setAttribute('aria-pressed',String(!q&&el.dataset.cat===category)));
         const entries=models.filter(m=>q?[m.id,m.name,m.provider].join(' ').toLowerCase().includes(q):m.category===category);
         find('.mu-results').innerHTML=entries.map(m=>`<button type="button" data-model="${esc(m.id)}" aria-pressed="${m.id===(current?.id||'muse-video-2')}">
-          <span>${esc(m.name)}<small>${esc(m.provider)} · ${esc(m.id)}</small></span><small>${categories[m.category]}</small></button>`).join('')||'<p>Aucun modèle trouvé.</p>';
+          <span>${esc(m.name)}<small>${esc(m.provider)} · ${esc(m.id)}</small></span><small>${categories[m.category]}${m.voiceRef||m.id==='muse-video-2'?' · Voix':''}</small></button>`).join('')||'<p>Aucun modèle trouvé.</p>';
       }
       field.oninput=results;
       dialog.querySelector('form').onclick=e=>{
@@ -154,8 +186,8 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       return `<button class="mu-row mu-mode" data-mu="models"><i>${sym(m.category==='chat'?'book':m.category==='image'?'media':m.category)}</i><b>Texte → ${categories[m.category]}</b>${sym('chevron-right')}</button>
       ${meta()}
       <div class="mu-editor"><header><b>${m.category==='chat'?'Ta demande':'Décris ta création'}</b></header>
-      <div class="mu-pad"><textarea maxlength="3000" data-field="other" aria-label="Prompt" placeholder="Écris ton prompt…">${esc(other.prompt)}</textarea></div></div>
-      <p class="mu-caption">Seul ce texte sera envoyé à ${esc(m.name)}. Pour associer portrait, chambre et voix, sélectionne Muse Video 2.</p>
+      <div class="mu-pad">${m.voiceRef?refButtons(['portrait','room','voice']):''}<textarea data-field="other" aria-label="Prompt" placeholder="Écris ton prompt…">${esc(other.prompt)}</textarea></div></div>
+      <p class="mu-caption">${m.voiceRef?'Voix avec image · '+m.voiceRef.min+' à '+m.voiceRef.max+' s':m.category==='video'?'Ce modèle est en texte seul. Pour utiliser la voix du personnage, choisis un modèle marqué « Voix ».':'Seul le texte sera envoyé à '+esc(m.name)+'.'}${m.maxPrompt?' · '+m.maxPrompt.toLocaleString('fr-FR')+' caractères max.':''}</p>
       ${m.ratios.length?`<div class="mu-options"><label>Format · ${esc(m.resolution)}<select data-field="format">${options(m.ratios,other.ratio)}</select></label>
         ${m.min?`<label>Secondes<select data-field="seconds">${options(choices(m),other.duration)}</select></label>`:''}</div>`:''}
       <footer><button class="mu-primary" data-mu="other" ${busy?'disabled':''}>${sym('spark')}${busy?'Génération…':'Générer'+(m.rate&&m.category!=='audio'?' · '+quote(m):'')}</button></footer>`;
@@ -164,16 +196,23 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       if(!connected)return show('plugins');
       if(!other.prompt.trim())return find('[data-field=other]').focus();
       const m=current,key=crypto.randomUUID(),body={...other,model:m.id,confirmed:true};
+      const refs=m.voiceRef?assets.filter(a=>selected(a)&&a.kind!=='images'):[];
+      if(refs.length){
+        if(!d.sound&&asset(d.portrait)?.voiceId)return toast('Sélectionne la voix du personnage dans Audio pour ce modèle avec son.');
+        if(d.voice&&!d.portrait&&!d.room)return toast('Ajoute un personnage ou un décor avec la voix.');
+        body.references={portrait:d.portrait,room:d.room,voice:d.voice};
+      }
+      if(m.maxPrompt&&[...body.prompt.trim()].length>m.maxPrompt)return toast('Ce modèle accepte '+m.maxPrompt+' caractères. Le texte est conservé.','error');
       dialog.innerHTML=`<form method="dialog"><h2>Confirmer la génération</h2><p>${esc(m.name)} · ${esc(m.id)}</p>
       <p>${esc([other.ratio,m.resolution,other.duration?other.duration+' s':''].filter(Boolean).join(' · '))}</p>
-      <p>Envoi du texte seul à ArgoLink. Le résultat peut être hébergé avec un lien de téléchargement.</p>
+      <p>${refs.length?'Envoi à ArgoLink du texte et des références suivantes · '+esc(refs.map(a=>a.name).join(' · ')):'Envoi du texte seul à ArgoLink.'} Les fichiers sont accessibles aux personnes qui possèdent leur lien.</p>
       <a target="_blank" rel="noreferrer" href="https://argolink.io/fr/models/${esc(m.id)}">Vérifier le tarif ↗</a>
-      <label><input required type="checkbox"> J’autorise cette dépense · ${quote(m)}</label>
+      <label><input required type="checkbox"> Je dispose des droits nécessaires et j’autorise cette dépense · ${quote(m)}</label>
       <div><button formnovalidate value="cancel">Annuler</button><button class="mu-primary" value="ok">Générer</button></div></form>`;
       dialog.returnValue='';
       dialog.onclose=()=>{
         if(dialog.returnValue!=='ok'||!active())return;
-        submit('Create',key,body,{model:m.id,category:m.category,name:m.name,draft:{scene:body.prompt,ratio:body.ratio,duration:body.duration||null}});
+        submit('Create',key,body,{model:m.id,category:m.category,name:m.name,draft:{...body.references,scene:body.prompt,ratio:body.ratio,duration:body.duration||null}});
       };
       dialog.showModal();
     }
@@ -187,18 +226,22 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
     const meta=()=>`<button class="mu-row" data-mu="models"><i>${current?sym("spark"):mark}</i><span><small>Modèle · ArgoLink</small>${esc(current?.name||"Muse Video 2")}</span>${sym('chevron-right')}</button>`;
     const thumb=a=>a&&a.kind!=='voice'?`<img data-media="${a.id}" alt="">`:sym(a?'audio':'plus');
     const options=(arr,val)=>arr.map(x=>`<option ${x===val?'selected':''}>${x}</option>`).join('');
+    function refButtons(keys){
+      return `<div class="mu-refs">${keys.map(k=>{
+            const a=asset(k==='images'?d.images[0]:d[k]);
+            return `<button data-tool="${k}" title="${esc(a?.name||labels[k])}"><i>${thumb(a)}</i><span>${labels[k]}<small>${k==='images'?d.images.length+' / 18':esc(a?.name||'Ajouter')}</small></span></button>`;
+          }).join('')}</div>`;
+    }
     function video(){
       return `<button data-mu="mode" class="mu-row mu-mode"><i>${sym('video')}</i><b>${assets.some(selected)?'Références vers vidéo':'Texte vers vidéo'}</b>${sym('chevron-right')}</button>
       ${meta()}
       <div class="mu-editor">
         <header><b>Décris ta vidéo</b><button data-mu="clear" title="Effacer le texte">${sym('trash')}</button></header>
         <div class="mu-pad">
-          <div class="mu-refs">${Object.keys(labels).map(k=>{
-            const a=asset(k==='images'?d.images[0]:d[k]);
-            return `<button data-tool="${k}" title="${esc(a?.name||labels[k])}"><i>${thumb(a)}</i><span>${labels[k]}<small>${k==='images'?d.images.length+' / 18':esc(a?.name||'Ajouter')}</small></span></button>`;
-          }).join('')}</div>
-          <div class="mu-scene"><textarea data-field="scene" maxlength="2500" aria-expanded="false" aria-label="Scène" placeholder="Décris la scène… @ pour un personnage ou un environnement">${esc(d.scene)}</textarea></div>
-          <textarea data-field="script" maxlength="1200" aria-label="Dialogue" placeholder="Texte à prononcer, mot pour mot…">${esc(d.script)}</textarea>
+          ${refButtons(Object.keys(labels))}
+          <div class="mu-scene"><textarea data-field="scene" aria-expanded="false" aria-label="Scène" placeholder="Décris la scène… @ pour un personnage ou un environnement">${esc(d.scene)}</textarea></div>
+          <textarea data-field="script" aria-label="Dialogue" placeholder="Texte à prononcer, mot pour mot…">${esc(d.script)}</textarea>
+          <small data-bytes hidden></small>
           <div class="mu-camera"><label>${sym('video')}<select data-field="camera" aria-label="Cadrage">${options(['Libre','Face caméra','Plan fixe','Caméra à la main','Zoom lent'],d.camera)}</select></label>
           <label>Son <input data-field="sound" type="checkbox" role="switch" ${d.sound?'checked':''}></label></div>
         </div>
@@ -225,6 +268,136 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       if(!a?.tag)return;
       d.scene=d.scene.replace(tagPattern,(raw,key)=>key.toLowerCase()===a.tag.toLowerCase()?next:raw);
     }
+    function voiceEditor(form,person){
+      const section=form.querySelector('.mu-voice');
+      const el=q=>section.querySelector(q);
+      const select=el('select'),file=el('input'),record=el('[data-record]'),player=el('audio'),hint=el('[role=status]');
+      const submit=form.querySelector('.mu-primary');
+      let blob,url,recorder,timer,stream,disposed=false,sequence=0;
+      const live=()=>!disposed&&active()&&dialog.open&&dialog.contains(form);
+      function release(){
+        clearInterval(timer);
+        if(recorder?.state==='recording')recorder.stop();
+        stream?.getTracks().forEach(t=>t.stop());
+        stream=null;
+      }
+      function revoke(){
+        player.pause();player.removeAttribute('src');player.hidden=true;
+        if(url)URL.revokeObjectURL(url);
+        url=null;
+      }
+      const close=()=>{disposed=true;release();revoke();};
+      dialog.onclose=close;
+      disposeDialog=close;
+      function preview(source){
+        revoke();
+        if(!source)return;
+        url=URL.createObjectURL(source);
+        player.src=url;player.hidden=false;
+      }
+      async function choose(){
+        const index=++sequence;
+        select.querySelector('[value="new"]')?.remove();
+        blob=null;file.value='';hint.textContent='';revoke();
+        if(!select.value)return;
+        try{
+          const source=await mac('Asset',select.value);
+          if(live()&&index===sequence)preview(source);
+        }catch{if(index===sequence)hint.textContent='Écoute indisponible. Vérifie le relais Mac.';}
+      }
+      select.value=person?.voiceId||'';
+      select.onchange=choose;
+      choose();
+      function attach(source,title){
+        sequence++;blob=source;file.value='';
+        select.querySelector('[value="new"]')?.remove();
+        select.add(new Option('Nouvelle voix · '+(source.name||'Micro'),'new',false,true));
+        preview(source);hint.textContent=title;
+      }
+      file.onchange=()=>{
+        const f=file.files[0];
+        if(!f)return;
+        if(!f.size||f.size>15000000||!/\.(mp3|wav)$/i.test(f.name)){
+          hint.textContent='Choisis un MP3 ou WAV de 15 Mo maximum.';file.value='';return;
+        }
+        attach(f,f.name);
+      };
+      el('[data-unlink]').onclick=()=>{select.value='';choose();};
+      function lock(value){
+        submit.disabled=select.disabled=file.disabled=el('[data-unlink]').disabled=value;
+        record.disabled=value;
+        if(!value){record.textContent='Enregistrer ma voix';record.removeAttribute('aria-pressed');}
+      }
+      record.onclick=async()=>{
+        if(recorder?.state==='recording'){record.disabled=true;release();return;}
+        if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder||!window.AudioContext){
+          hint.textContent='Micro indisponible dans ce navigateur. Importe un fichier audio.';return;
+        }
+        sequence++;player.pause();lock(true);hint.textContent='Autorise le micro dans ton navigateur…';
+        try{
+          stream=await navigator.mediaDevices.getUserMedia({audio:true});
+          if(!live()){release();return;}
+          recorder=new MediaRecorder(stream);
+          const parts=[],start=performance.now();
+          recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
+          recorder.onstop=async()=>{
+            release();
+            if(!live())return;
+            record.disabled=true;hint.textContent='Préparation de l’écoute…';
+            try{
+              const sound=await wav(new Blob(parts,{type:recorder.mimeType}));
+              if(live())attach(sound,'Prise prête · Écoute-la avant de sauvegarder.');
+            }catch(e){hint.textContent=e.message;}
+            finally{lock(false);}
+          };
+          recorder.start();
+          record.disabled=false;record.setAttribute('aria-pressed','true');record.textContent='Arrêter';
+          const tick=()=>{
+            const elapsed=Math.floor((performance.now()-start)/1000);
+            hint.textContent='Enregistrement · '+elapsed+' / 12 s';
+            if(elapsed>=12)release();
+          };
+          tick();timer=setInterval(tick,200);
+        }catch{
+          release();lock(false);
+          hint.textContent='Micro inaccessible. Vérifie son autorisation ou choisis un fichier.';
+        }
+      };
+      return async title=>{
+        if(!blob)return select.value||null;
+        const voice=await mac('Add','',blob,{kind:'voice',name:'Voix · '+title});
+        assets.unshift(voice);
+        select.querySelector('[value="new"]')?.remove();
+        select.add(new Option(voice.name,voice.id));select.value=voice.id;blob=null;
+        return voice.id;
+      };
+    }
+    // Normalise le conteneur natif du navigateur (WebM, MP4…) en WAV PCM mono.
+    async function wav(recording){
+      const ctx=new AudioContext();
+      try{
+        const audio=await ctx.decodeAudioData(await recording.arrayBuffer());
+        if(audio.duration<3)throw Error('Parle au moins 3 secondes, puis arrête la prise.');
+        const bytes=new ArrayBuffer(44+audio.length*2),view=new DataView(bytes);
+        const text=(offset,value)=>[...value].forEach((c,i)=>view.setUint8(offset+i,c.charCodeAt(0)));
+        const num=(offset,value)=>view.setUint32(offset,value,true);
+        text(0,'RIFF');num(4,bytes.byteLength-8);text(8,'WAVEfmt ');num(16,16);
+        view.setUint16(20,1,true);view.setUint16(22,1,true);num(24,audio.sampleRate);num(28,audio.sampleRate*2);
+        view.setUint16(32,2,true);view.setUint16(34,16,true);text(36,'data');num(40,bytes.byteLength-44);
+        const samples=audio.getChannelData(0);
+        let peak=0;
+        for(let i=0;i<samples.length;i++){
+          peak=Math.max(peak,Math.abs(samples[i]));
+          view.setInt16(44+2*i,Math.round(32767*Math.max(-1,Math.min(1,samples[i]))),true);
+        }
+        if(peak<.001)throw Error('Aucun son détecté. Vérifie le micro et recommence.');
+        return new Blob([bytes],{type:'audio/wav'});
+      }finally{await ctx.close();}
+    }
+    function assign(kind,key){
+      d[kind]=key;
+      if(kind==='portrait')d.voice=d.sound?asset(key)?.voiceId||null:null;
+    }
     function editReference(kind,a=null,range=null){
       hideMenu();
       dialog.onclose=null;
@@ -232,9 +405,16 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       <label>Nom<input name="title" maxlength="60" required placeholder="${kind==='portrait'?'Jahseh':'Chambre'}" value="${esc(a?.name||'')}"></label>
       <label>Description facultative<textarea name="description" rows="2" maxlength="300" placeholder="${kind==='portrait'?'Coiffure, tenue, signes distinctifs…':'Mobilier, ambiance, éclairage…'}">${esc(a?.description||'')}</textarea></label>
       ${a?thumb(a):`<label class="mu-file">Photo de référence · JPEG ou PNG<input name="photo" type="file" accept="image/png,image/jpeg" required></label>`}
+      ${kind==='portrait'?`<fieldset class="mu-voice"><legend>${sym('audio')} ${a?.voiceId?'Voix associée':'Ajouter une voix'}</legend>
+        <select aria-label="Voix enregistrée"><option value="">Sans voix associée</option>${assets.filter(x=>x.kind==='voice').map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+        <div><label>Choisir un fichier<input type="file" accept=".wav,.mp3,audio/wav,audio/mpeg"></label><button type="button" data-record>Enregistrer ma voix</button></div>
+        <small>MP3 ou WAV · 15 Mo max. Au micro, parle 3 à 12 s au calme.</small>
+        <span role="status"></span><audio controls hidden></audio><button type="button" data-unlink>Retirer la voix</button>
+      </fieldset>`:''}
       <small>Enregistré pour ${esc(name)} · Disponible avec @ dans la scène</small>
       <p role="alert"></p><div><button type="button" data-cancel>Annuler</button><button class="mu-primary">${a?'Enregistrer':range?'Créer et insérer':'Créer'}</button></div></form>`;
       const form=dialog.querySelector('form');
+      const voice=kind==='portrait'?voiceEditor(form,a):null;
       form.querySelector('[data-cancel]').onclick=()=>dialog.close();
       form.onsubmit=async e=>{
         e.preventDefault();
@@ -246,22 +426,35 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         const submit=form.querySelector('.mu-primary');
         if(submit.disabled)return;
         submit.disabled=true;
+        const section=form.querySelector('fieldset');
+        if(section)section.disabled=true;
+        form.querySelector('[data-cancel]').disabled=true;
+        dialog.oncancel=ev=>ev.preventDefault();
         try{
           await save();
+          if(voice){
+            const voiceId=await voice(info.name);
+            if(a||voiceId)info.voiceId=voiceId;
+          }
           const item=a?await mac('Rename',a.id,info):await mac('Add','',photo,{kind,...info});
           if(!active())return;
           if(a){
             replaceTag(a,fullTag(item));
+            if(voice&&selected(a)&&a.voiceId!==item.voiceId)d.voice=d.sound?item.voiceId:null;
             Object.assign(a,item);
           }else assets.unshift(item);
           if(dialog.contains(form))dialog.close();
           if(range)return insert(item,range);
           if(!a){
             replaceTag(asset(d[kind]),fullTag(item));
-            d[kind]=item.id;
+            assign(kind,item.id);
           }
           changed();render();
-        }catch(e){msg.textContent=e.message;submit.disabled=false;}
+        }catch(e){
+          msg.textContent=e.message;submit.disabled=false;
+          if(section)section.disabled=false;
+          form.querySelector('[data-cancel]').disabled=false;
+        }finally{dialog.oncancel=null;}
       };
       dialog.showModal();previews();
     }
@@ -279,8 +472,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       const swap=text=>text.replace(tagPattern,(raw,tag)=>tag.toLowerCase()===old?.tag?.toLowerCase()?token:raw);
       const start=swap(left)+token+(/^[\s,.;:!?]/.test(suffix)?'':' ');
       const value=start+swap(suffix);
-      if(value.length>2500)return toast('Scène trop longue.');
-      d[item.kind]=item.id;d.scene=value;
+      assign(item.kind,item.id);d.scene=value;
       hideMenu();changed();render();
       scene().focus({preventScroll:true});scene().setSelectionRange(start.length,start.length);
     }
@@ -345,9 +537,9 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       let refresh=false;
       for(const kind of Object.keys(kinds)){
         const key=asset(d[kind])?.tag?.toLowerCase();
-        if(key&&before.includes(key)&&!after.includes(key)){d[kind]=null;refresh=true;}
+        if(key&&before.includes(key)&&!after.includes(key)){assign(kind,null);refresh=true;}
         const target=assets.find(a=>a.kind===kind&&a.tag&&after.includes(a.tag.toLowerCase()));
-        if(target&&d[kind]!==target.id){d[kind]=target.id;refresh=true;}
+        if(target&&d[kind]!==target.id){assign(kind,target.id);refresh=true;}
       }
       d.scene=el.value;changed();
       if(refresh){
@@ -360,7 +552,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
 
     function reference(){
       const voice=tool==='voice';
-      const copy={portrait:'Choisis un portrait net de face. Le visage sélectionné reste associé à ce profil.',room:'Enregistre une photo de ta chambre pour retrouver les mêmes meubles et la même lumière.',voice:'Choisis une voix autorisée, claire et sans musique. Muse s’en inspire sans garantir un timbre identique. Une image est nécessaire.',images:'Ajoute des références pour les vêtements, les accessoires ou le style du plan.'};
+      const copy={portrait:'Crée un personnage avec une photo de face et sa voix. Utilise @ pour le retrouver dans ta scène.',room:'Enregistre une photo de ta chambre pour retrouver les mêmes meubles et la même lumière.',voice:'Choisis une voix autorisée, claire et sans musique. Muse s’en inspire sans garantir un timbre identique. Une image est nécessaire.',images:'Ajoute des références pour les vêtements, les accessoires ou le style du plan.'};
       return `<div class="mu-info"><i>${sym(tools[tool][1])}</i><h2>${labels[tool]} · ${esc(name)}</h2><p>${copy[tool]}</p>
       ${['images','voice'].includes(tool)?`<button class="mu-generate" data-mu="models">${sym('spark')} Générer ${voice?'un audio':'une image'}</button>`:''}
       ${kinds[tool]?`<button data-create-ref="${tool}" class="mu-generate" ${!ready?'disabled':''}>${sym('plus')} Créer ${single[tool]}</button>`:''}
@@ -369,23 +561,35 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       ${tool==='room'&&scenes.length?`<label>Décors existants<select data-scene-copy><option value="">Choisir…</option>${scenes.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>`:''}
       <button class="mu-primary" data-tool="video">Retour à la vidéo ${sym('chevron-right')}</button></div>`;
     }
-    async function privacy(job){
+    function privacy(job){
+      const videos=jobs.filter(a=>a.status==='done'&&a.category==='video').sort((a,b)=>b.at-a.at);
+      const selected=job||videos[0];
       dialog.onclose=null;
       dialog.innerHTML=`<div class="mu-person mu-audit">
         <h2>Nettoyer la vidéo</h2>
         <p>Analyse locale des dates, de la localisation, de l’appareil et du logiciel. La copie conserve la vidéo et l’audio d’origine.</p>
-        <label>Autre fichier MP4 ou MOV · 256 Mo max<input type="file" accept=".mp4,.mov,video/mp4,video/quicktime"></label>
+        ${selected?`<select aria-label="Vidéo générée">${videos.map(a=>`<option value="${a.id}" ${a===selected?'selected':''}>${esc(a.name||'Vidéo')} · ${new Date(a.at).toLocaleString('fr-FR')} · ${esc(a.draft.scene.slice(0,40))}</option>`).join('')}</select>`:'<small>Aucune vidéo terminée pour ce profil.</small>'}
+        <video playsinline controls hidden></video>
         <div role="status"></div>
+        <button data-external>Choisir un fichier sur l’ordinateur</button>
         <button data-close>Fermer</button></div>`;
       const pane=dialog.querySelector('.mu-audit'),report=pane.querySelector('[role=status]');
-      let run=0,download;
+      const preview=pane.querySelector('video'),choices=pane.querySelector('select');
+      let run=0,download,src;
       const release=()=>{if(download)URL.revokeObjectURL(download);};
+      function reset(){
+        release();preview.pause();preview.removeAttribute('src');preview.hidden=true;
+        if(src)URL.revokeObjectURL(src);
+      }
       async function analyze(file,filename){
         const index=++run;
-        release();
+        reset();
         report.textContent='Lecture des métadonnées…';
         try{
-          const r=await window.inspectShopwayVideo(await file);
+          const blob=await file;
+          if(!dialog.open||index!==run||!pane.isConnected)return;
+          src=URL.createObjectURL(blob);preview.src=src;preview.hidden=false;
+          const r=await window.inspectShopwayVideo(blob);
           if(!dialog.open||index!==run||!pane.isConnected)return;
           report.innerHTML=`<b>${esc(filename)}</b>
             <p>${r.labels.length?esc(r.labels.join(' · ')):'Aucun champ compatible détecté.'}</p>
@@ -401,13 +605,21 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
           };
         }catch(e){if(index===run)report.textContent=e.message;}
       }
-      dialog.onclose=()=>{run++;release();report.replaceChildren();};
+      dialog.onclose=disposeDialog=()=>{run++;reset();report.replaceChildren();};
       pane.querySelector('[data-close]').onclick=()=>dialog.close();
-      pane.querySelector('input').onchange=e=>{
-        const file=e.target.files[0];if(file)analyze(file,file.name);
+      pane.querySelector('[data-external]').onclick=()=>{
+        const input=document.createElement('input');
+        input.type='file';input.accept='.mp4,.mov,video/mp4,video/quicktime';
+        input.onchange=()=>{
+          const file=input.files[0];
+          if(file){if(choices)choices.selectedIndex=-1;analyze(file,file.name);}
+        };
+        input.click();
       };
+      const inspect=id=>analyze(movie(id),'Shopway-'+id.slice(0,8)+'.mp4');
+      if(choices)choices.onchange=()=>inspect(choices.value);
       dialog.showModal();
-      if(job)await analyze(mac('Movie',job.id),'Shopway-'+job.id.slice(0,8)+'.mp4');
+      if(selected)inspect(selected.id);
     }
 
     function gallery(){
@@ -418,15 +630,15 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       if(!list.length)return `<div class="mu-empty"><div><i></i><i>${sym(refs?tools[tool][1]:'play')}</i><i></i></div>
         <b>${search||filter!=='all'?'Aucun résultat':refs?'Aucune référence':'Ta galerie'}</b>
         <p>${refs?'Importe un fichier pour commencer.':who==='self'?'Tes créations apparaîtront ici.':'Les créations de '+esc(name)+' apparaîtront ici.'}</p>
-        ${!refs&&!search&&filter==='all'?`<button data-tool="portrait">${sym('plus')} Choisir un portrait</button>`:''}</div>`;
+        ${!refs&&!search&&filter==='all'?`<button data-tool="portrait">${sym('plus')} Choisir un personnage</button>`:''}</div>`;
       return `<div class="mu-grid">${list.map(a=>refs?`<article class="mu-card" data-chosen="${selected(a)}">
           ${a.kind==='voice'?`<audio controls data-media="${a.id}"></audio>`:`<button data-select="${a.id}">${thumb(a)}</button>`}
-          <b>${esc(a.name)}</b>${kinds[a.kind]?`<small>${esc(fullTag(a))}</small>`:''}<div><button data-select="${a.id}">${selected(a)?sym('check')+' Retirer':'Utiliser'}</button>${kinds[a.kind]?`<button data-edit-ref="${a.id}" aria-label="Modifier ${esc(a.name)}">${sym('pencil')}</button>`:''}<button data-delete="${a.id}" title="Supprimer du Mac">${sym('trash')}</button></div>
+          <b>${esc(a.name)}</b>${kinds[a.kind]?`<small>${esc(fullTag(a))}${a.voiceId?' · '+esc(asset(a.voiceId)?.name||''):''}</small>`:''}<div><button data-select="${a.id}">${selected(a)?sym('check')+' Retirer':'Utiliser'}</button>${kinds[a.kind]?`<button data-edit-ref="${a.id}" aria-label="Modifier ${esc(a.name)}">${sym('pencil')}</button>`:''}<button data-delete="${a.id}" title="Supprimer du Mac">${sym('trash')}</button></div>
         </article>`:`<article class="mu-card">
           ${a.status==='done'?result(a):generating(a)?waitingCard(a):`<div class="mu-status">${sym('video')}${status[a.status]}</div>`}
           <b>${esc(a.draft.scene||a.draft.script)}</b>
           <small>${esc(a.name||'Muse Video 2')} · ${new Date(a.at).toLocaleDateString('fr-FR')}${a.draft.duration?' · '+a.draft.duration+' s':''} ${esc(a.draft.ratio||'')}</small>
-          ${a.status==='done'&&['image/jpeg','image/png'].includes(a.mime)?`<div><button data-attach="portrait" data-id="${a.id}">+ Portrait</button><button data-attach="room" data-id="${a.id}">+ Décor</button></div>`:''}
+          ${a.status==='done'&&['image/jpeg','image/png'].includes(a.mime)?`<div><button data-attach="portrait" data-id="${a.id}">+ Personnage</button><button data-attach="room" data-id="${a.id}">+ Décor</button></div>`:''}
           ${a.completedAt?`<small>Généré en ${elapsed(Math.round((a.completedAt-a.at)/1000))}</small>`:''}
           <div><button data-reuse="${a.id}">${sym('repeat')} Reprendre</button>${a.status==='done'&&a.category==='video'?`<button data-clean="${a.id}">Nettoyer</button>`:''}${a.status==='done'&&a.category!=='chat'?`<a download="Shopway-${a.id}.${suffix(a)}" title="Télécharger">${sym('download')}</a>`:''}</div>
         </article>`).join('')}</div>`;
@@ -447,6 +659,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
           <button data-mu="${error?'retry':'plugins'}">${error?'Réessayer':connected?'Gérer':'Connecter'}</button></div>
           <div class="mu-gallery">${gallery()}</div>
         </div>`;
+      countPrompt();
       if(find('[data-filter]'))find('[data-filter]').value=filter;
       previews();
     }
@@ -461,7 +674,10 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         d.images=selected(a)?d.images.filter(k=>k!==a.id):[...d.images,a.id];
       }else{
         replaceTag(asset(d[a.kind]),selected(a)?'':fullTag(a));
-        d[a.kind]=selected(a)?null:a.id;
+        if(a.kind==='voice'&&selected(a)&&asset(d.portrait)?.voiceId){
+          if(asset(d.portrait).voiceId===a.id)d.sound=false;
+          d.voice=d.sound?asset(d.portrait).voiceId:null;
+        }else assign(a.kind,selected(a)?null:a.id);
         if(d.voice)d.sound=true;
       }
       changed();
@@ -537,7 +753,10 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         const r=await mac('State');
         if(!Array.isArray(r.assets))throw Error('Relance Création Shopway.command pour mettre à jour le moteur.');
         ready=true;connected=r.configured;assets=r.assets;jobs=r.jobs;scenes=r.scenes||[];
-        if(!dirty)d=r.draft||empty();
+        if(!dirty){
+          d=r.draft||empty();
+          if(d.sound&&!d.voice)d.voice=asset(d.portrait)?.voiceId||null;
+        }
         else await save();
         schedule(400);
       }catch(e){ready=false;connected=false;error=e.message.replace('npm run studio','Création Shopway.command');}
@@ -551,7 +770,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       finally{busy=false;render();}
     }
     async function upload(f){
-      if(!f||!ready||busy)return;
+      if(!f||!ready||busy||dialog.open)return;
       const kind=tool;
       if(f.size>(kind==='voice'?15000000:20971520))return toast('Fichier trop volumineux.','error');
       if(kind==='images'&&d.images.length>=18)return toast('Retire d’abord une image.');
@@ -593,14 +812,18 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         if(k==='format')other.ratio=el.value;else other.duration=Number(el.value);
         render();return;
       }
+      if(k==='sound')d.voice=el.checked?asset(d.portrait)?.voiceId||null:null;
       d[k]=k==='duration'?Number(el.value):k==='sound'?el.checked:el.value;
       changed();render();
     };
-    function review(){
+    async function review(){
       if(!connected)return show('plugins');
       if(!d.scene.trim()&&!d.script.trim()){find('textarea').focus();return toast('Décris la scène ou ajoute un dialogue.');}
       if(d.voice&&!d.portrait&&!d.room&&!d.images.length)return toast('Ajoute une image avec la voix.');
       if(!d.sound&&(d.script.trim()||d.voice))return toast('Active le son pour le dialogue ou la voix.');
+      await save();
+      if(!active()||dialog.open||dirty||tool!=='video'||current||busy)return;
+      if(promptBytes>40000)return toast('Muse accepte 40 000 octets. Raccourcis le prompt complet.','error');
       const unknown=tokens(d.scene).find(t=>!['image','audio'].includes(t)&&!assets.some(a=>selected(a)&&a.tag?.toLowerCase()===t));
       if(unknown)return toast('Choisis @'+unknown+' dans la liste. Un personnage et un environnement par scène.');
       const snapshot=structuredClone(d),key=crypto.randomUUID();
@@ -647,6 +870,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         await save();
         await mac('Delete',remove);
         const a=asset(remove);
+        if(a.kind==='voice')for(const person of assets)if(person.voiceId===remove)person.voiceId=null;
         if(selected(a))toggle(a);
         assets=assets.filter(x=>x!==a);
         if(urls.has(remove)){URL.revokeObjectURL(urls.get(remove));urls.delete(remove);}
@@ -657,7 +881,9 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         current=null;
         const copy=structuredClone(job.draft);
         if([copy.room,copy.voice,copy.portrait,...copy.images].some(k=>k&&!asset(k)))return toast('Certaines références ont été supprimées.');
-        d=copy;changed();return show('video');
+        d=copy;
+        if(d.sound&&!d.voice)d.voice=asset(d.portrait)?.voiceId||null;
+        changed();return show('video');
       }
       if(mu==='tools'){
         const el=find('.mu-picker');
@@ -678,7 +904,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       if(mu==='mode'){
         dialog.innerHTML=`<form method="dialog"><h2>Mode vidéo</h2>
           <button value="text">Texte seul</button>
-          <button value="portrait">Avec un avatar</button>
+          <button value="portrait">Avec un personnage</button>
           <button value="images">Avec des images</button>
           <button value="cancel">Annuler</button></form>`;
         dialog.returnValue='';
