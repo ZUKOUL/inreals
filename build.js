@@ -37,6 +37,7 @@ const files = [
   'editorial.js',
   'editorial.css',
   'creation.css',
+  'media-privacy.js',
   'creation.js',
   'creator-ui.js',
   'creator.css'

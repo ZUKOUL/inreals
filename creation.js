@@ -55,13 +55,13 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       if(el){el.hidden=true;find('[data-mu=tools]').setAttribute('aria-expanded','false');}
     }
     document.addEventListener('keydown',onKey);
-    const outside=e=>{if(!e.target.closest('.mu-launch'))closeTools();};
+    const outside=e=>{if(menu&&!e.target.closest('.mu-mentions'))hideMenu();if(!e.target.closest('.mu-launch'))closeTools();};
     document.addEventListener('pointerdown',outside);
     stop=()=>{
       document.removeEventListener('keydown',onKey);
       document.removeEventListener('pointerdown',outside);
       save();
-      clearTimeout(timer);
+      clearInterval(clock);clearTimeout(timer);
       urls.forEach(url=>URL.revokeObjectURL(url));
       urls.clear();
     };
@@ -83,7 +83,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         media(target).catch(()=>target.title='Aperçu indisponible');
       }
     });
-    function previews(){observer.disconnect();root.querySelectorAll('[data-media]:not([src])').forEach(n=>observer.observe(n));}
+    function previews(){tick();observer.disconnect();root.querySelectorAll('[data-media]:not([src])').forEach(n=>observer.observe(n));}
     const cleanup=stop;
     stop=()=>{observer.disconnect();cleanup();};
     const toolBtn=k=>`<button data-tool="${k}" aria-pressed="${(tool==='video'&&current?({image:'images',audio:'voice'})[current.category]||'video':tool)===k}">${sym(tools[k][1])}${tools[k][0]}</button>`;
@@ -173,13 +173,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       dialog.returnValue='';
       dialog.onclose=()=>{
         if(dialog.returnValue!=='ok'||!active())return;
-        run(async()=>{
-          try{
-            const j=await mac('Create',key,body);
-            jobs.unshift(j);search='';filter='all';clearTimeout(timer);
-            if(active())timer=setTimeout(poll,12000);
-          }catch(e){if(active())await load();throw e;}
-        });
+        submit('Create',key,body,{model:m.id,category:m.category,name:m.name,draft:{scene:body.prompt,ratio:body.ratio,duration:body.duration||null}});
       };
       dialog.showModal();
     }
@@ -203,7 +197,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
             const a=asset(k==='images'?d.images[0]:d[k]);
             return `<button data-tool="${k}" title="${esc(a?.name||labels[k])}"><i>${thumb(a)}</i><span>${labels[k]}<small>${k==='images'?d.images.length+' / 18':esc(a?.name||'Ajouter')}</small></span></button>`;
           }).join('')}</div>
-          <textarea data-field="scene" maxlength="2500" aria-label="Scène" placeholder="Décris la scène, le mouvement et la lumière…">${esc(d.scene)}</textarea>
+          <div class="mu-scene"><textarea data-field="scene" maxlength="2500" aria-expanded="false" aria-label="Scène" placeholder="Décris la scène… @ pour un personnage ou un environnement">${esc(d.scene)}</textarea></div>
           <textarea data-field="script" maxlength="1200" aria-label="Dialogue" placeholder="Texte à prononcer, mot pour mot…">${esc(d.script)}</textarea>
           <div class="mu-camera"><label>${sym('video')}<select data-field="camera" aria-label="Cadrage">${options(['Libre','Face caméra','Plan fixe','Caméra à la main','Zoom lent'],d.camera)}</select></label>
           <label>Son <input data-field="sound" type="checkbox" role="switch" ${d.sound?'checked':''}></label></div>
@@ -219,22 +213,206 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       <button class="mu-primary" data-mu="${ready?'connect':'retry'}" ${busy||loading?'disabled':''}>${busy?'Vérification…':!ready?'Reconnecter le Mac':connected?'Remplacer la clé':'Connecter ma clé'}</button>
       ${connected?'<button data-mu="disconnect">Déconnecter ArgoLink</button>':''}
       <p>Ouvre <strong>Création Shopway.command</strong> sur le Mac. La saisie se fait dans une fenêtre macOS. Seul le solde est consulté pour vérifier la clé.</p>
-      <button data-mu="models" class="mu-generate">Catalogue des modèles</button><p>Une clé standard donne accès aux différentes familles de modèles. Le prix dépend du modèle sélectionné.</p>
+      <button data-mu="models" class="mu-generate">Catalogue des modèles</button><button data-clean="">Nettoyer une vidéo</button><p>Une clé standard donne accès aux différentes familles de modèles. Le prix dépend du modèle sélectionné.</p>
       <a href="https://argolink.io/fr/models/muse-video-2" target="_blank" rel="noreferrer">Voir le tarif ArgoLink ↗</a></div>`;
     }
+    const kinds={portrait:'Personnages',room:'Environnements'};
+    const single={portrait:'un personnage',room:'un environnement'};
+    const tagPattern=/(?<![\p{L}\p{N}_])@([\p{L}\p{M}\p{N}_-]+)/gu;
+    const tokens=text=>[...text.matchAll(tagPattern)].map(m=>m[1].toLowerCase());
+    const fullTag=a=>a?.tag?'@'+a.tag:'';
+    function replaceTag(a,next=''){
+      if(!a?.tag)return;
+      d.scene=d.scene.replace(tagPattern,(raw,key)=>key.toLowerCase()===a.tag.toLowerCase()?next:raw);
+    }
+    function editReference(kind,a=null,range=null){
+      hideMenu();
+      dialog.onclose=null;
+      dialog.innerHTML=`<form class="mu-person"><h2>${a?'Modifier':'Créer'} ${single[kind]}</h2>
+      <label>Nom<input name="title" maxlength="60" required placeholder="${kind==='portrait'?'Jahseh':'Chambre'}" value="${esc(a?.name||'')}"></label>
+      <label>Description facultative<textarea name="description" rows="2" maxlength="300" placeholder="${kind==='portrait'?'Coiffure, tenue, signes distinctifs…':'Mobilier, ambiance, éclairage…'}">${esc(a?.description||'')}</textarea></label>
+      ${a?thumb(a):`<label class="mu-file">Photo de référence · JPEG ou PNG<input name="photo" type="file" accept="image/png,image/jpeg" required></label>`}
+      <small>Enregistré pour ${esc(name)} · Disponible avec @ dans la scène</small>
+      <p role="alert"></p><div><button type="button" data-cancel>Annuler</button><button class="mu-primary">${a?'Enregistrer':range?'Créer et insérer':'Créer'}</button></div></form>`;
+      const form=dialog.querySelector('form');
+      form.querySelector('[data-cancel]').onclick=()=>dialog.close();
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        const fields=new FormData(form),photo=fields.get('photo');
+        const info={name:fields.get('title').trim(),description:fields.get('description').trim()};
+        const msg=form.querySelector('p');
+        if(!info.name){msg.textContent='Donne un nom à cette référence.';return;}
+        if(photo?.size>20971520){msg.textContent='Photo limitée à 20 Mo.';return;}
+        const submit=form.querySelector('.mu-primary');
+        if(submit.disabled)return;
+        submit.disabled=true;
+        try{
+          await save();
+          const item=a?await mac('Rename',a.id,info):await mac('Add','',photo,{kind,...info});
+          if(!active())return;
+          if(a){
+            replaceTag(a,fullTag(item));
+            Object.assign(a,item);
+          }else assets.unshift(item);
+          if(dialog.contains(form))dialog.close();
+          if(range)return insert(item,range);
+          if(!a){
+            replaceTag(asset(d[kind]),fullTag(item));
+            d[kind]=item.id;
+          }
+          changed();render();
+        }catch(e){msg.textContent=e.message;submit.disabled=false;}
+      };
+      dialog.showModal();previews();
+    }
+    let menu=null;
+    const scene=()=>find('[data-field=scene]');
+    function hideMenu(){
+      find('.mu-mentions')?.remove();
+      menu=null;
+      scene()?.setAttribute('aria-expanded','false');
+    }
+    function insert(item,range){
+      const token=fullTag(item),suffix=d.scene.slice(range.end);
+      const left=d.scene.slice(0,range.start);
+      const old=asset(d[item.kind]);
+      const swap=text=>text.replace(tagPattern,(raw,tag)=>tag.toLowerCase()===old?.tag?.toLowerCase()?token:raw);
+      const start=swap(left)+token+(/^[\s,.;:!?]/.test(suffix)?'':' ');
+      const value=start+swap(suffix);
+      if(value.length>2500)return toast('Scène trop longue.');
+      d[item.kind]=item.id;d.scene=value;
+      hideMenu();changed();render();
+      scene().focus({preventScroll:true});scene().setSelectionRange(start.length,start.length);
+    }
+    function updateOptions(){
+      const box=find('.mu-mentions');
+      if(!menu||!box)return;
+      const {kind,query}=menu;
+      const match=s=>s.toLowerCase().includes(query.toLowerCase());
+      const rows=assets.filter(a=>a.tag&&kinds[a.kind]&&(!kind||kind===a.kind)&&match(a.name+' '+a.tag));
+      const choice=(key,content)=>`<button type="button" role="option" data-choice="${key}">${content}</button>`;
+      box.querySelector('.mu-options-list').innerHTML=(!kind&&!query?
+        Object.entries(kinds).map(([k,label])=>choice(k,`<i>${sym(tools[k][1])}</i>${label}${sym('chevron-right')}`)).join(''):
+        (kind?choice('back',sym('chevron-left')+kinds[kind])+choice('add',`<i>${sym('plus')}</i>Ajouter ${single[kind]}`):'')+
+        rows.map(a=>choice(a.id,`<i>${thumb(a)}</i><span>${esc(a.name)}<small>${esc(fullTag(a))}</small></span>${sym(tools[a.kind][1])}`)).join('')+
+        (!rows.length?'<small>Aucune référence trouvée</small>':''));
+      menu.index=kind?1:0;
+      highlight();previews();
+
+      box.classList.toggle('mu-above',scene().getBoundingClientRect().bottom+box.offsetHeight>innerHeight-12&&scene().getBoundingClientRect().top>box.offsetHeight+12);
+    }
+    function highlight(){
+      const rows=[...root.querySelectorAll('[data-choice]')];
+      if(!rows.length)return;
+      menu.index=(menu.index+rows.length)%rows.length;
+      rows.forEach((b,i)=>b.setAttribute('aria-selected',String(i===menu.index)));
+      rows[menu.index].scrollIntoView({block:'nearest'});
+    }
+    function pickChoice(key){
+      if(!key||!menu)return;
+      if(key==='add')return editReference(menu.kind,null,menu);
+      if(asset(key))return insert(asset(key),menu);
+      menu.kind=kinds[key]?key:'';
+      menu.query='';
+      const input=find('.mu-mentions input');
+      input.value='';
+      updateOptions();
+    }
+    function suggest(el){
+      const m=el.value.slice(0,el.selectionStart).match(/(?<![\p{L}\p{N}_])@([\p{L}\p{M}\p{N}_-]*)$/u);
+      if(!m||el.selectionStart!==el.selectionEnd)return hideMenu();
+      menu={start:m.index,end:el.selectionStart,query:m[1],kind:'',index:0};
+      if(!find('.mu-mentions')){
+        el.insertAdjacentHTML('afterend',`<aside class="mu-mentions"><label>${sym('search')}<input type="search" placeholder="Rechercher" aria-label="Rechercher une référence"></label>
+          <div class="mu-options-list" role="listbox" aria-label="Références"></div><small>↑ ↓ &nbsp; Naviguer &nbsp;&nbsp; ↵ &nbsp; Insérer &nbsp;&nbsp; Échap &nbsp; Fermer</small></aside>`);
+        el.setAttribute('aria-expanded','true');
+      }
+      find('.mu-mentions input').value=m[1];
+      updateOptions();
+    }
+    root.onkeydown=e=>{
+      if(!menu||e.isComposing)return;
+      if(!['ArrowDown','ArrowUp','Enter','Escape','Tab','ArrowLeft','ArrowRight'].includes(e.key))return;
+      if(e.key==='Escape'||e.key==='Tab'||e.key.startsWith('Arrow')&&!['ArrowUp','ArrowDown'].includes(e.key)){
+        hideMenu();return;
+      }
+      e.preventDefault();e.stopPropagation();
+      if(e.key==='Enter')return pickChoice(find('[aria-selected=true][data-choice]')?.dataset.choice);
+      menu.index+=e.key==='ArrowDown'?1:-1;highlight();
+    };
+    function syncScene(el){
+      const before=tokens(d.scene),after=tokens(el.value);
+      let refresh=false;
+      for(const kind of Object.keys(kinds)){
+        const key=asset(d[kind])?.tag?.toLowerCase();
+        if(key&&before.includes(key)&&!after.includes(key)){d[kind]=null;refresh=true;}
+        const target=assets.find(a=>a.kind===kind&&a.tag&&after.includes(a.tag.toLowerCase()));
+        if(target&&d[kind]!==target.id){d[kind]=target.id;refresh=true;}
+      }
+      d.scene=el.value;changed();
+      if(refresh){
+        const wrap=document.createElement('template');wrap.innerHTML=video();
+        find('.mu-refs').replaceWith(wrap.content.querySelector('.mu-refs'));
+        find('.mu-mode').replaceWith(wrap.content.querySelector('.mu-mode'));previews();
+      }
+      suggest(el);
+    }
+
     function reference(){
       const voice=tool==='voice';
       const copy={portrait:'Choisis un portrait net de face. Le visage sélectionné reste associé à ce profil.',room:'Enregistre une photo de ta chambre pour retrouver les mêmes meubles et la même lumière.',voice:'Choisis une voix autorisée, claire et sans musique. Muse s’en inspire sans garantir un timbre identique. Une image est nécessaire.',images:'Ajoute des références pour les vêtements, les accessoires ou le style du plan.'};
       return `<div class="mu-info"><i>${sym(tools[tool][1])}</i><h2>${labels[tool]} · ${esc(name)}</h2><p>${copy[tool]}</p>
       ${['images','voice'].includes(tool)?`<button class="mu-generate" data-mu="models">${sym('spark')} Générer ${voice?'un audio':'une image'}</button>`:''}
+      ${kinds[tool]?`<button data-create-ref="${tool}" class="mu-generate" ${!ready?'disabled':''}>${sym('plus')} Créer ${single[tool]}</button>`:''}
       <label class="mu-drop">${sym('upload')}${busy?'Import…':'Importer sur le Mac'}<small>${voice?'MP3 ou WAV · 15 Mo':'JPEG ou PNG · 20 Mo'}</small>
       <input type="file" aria-label="Importer ${labels[tool]}" accept="${voice?'audio/mpeg,audio/wav,.wav,.mp3':'image/png,image/jpeg'}" ${busy||!ready?'disabled':''}></label>
       ${tool==='room'&&scenes.length?`<label>Décors existants<select data-scene-copy><option value="">Choisir…</option>${scenes.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>`:''}
       <button class="mu-primary" data-tool="video">Retour à la vidéo ${sym('chevron-right')}</button></div>`;
     }
+    async function privacy(job){
+      dialog.onclose=null;
+      dialog.innerHTML=`<div class="mu-person mu-audit">
+        <h2>Nettoyer la vidéo</h2>
+        <p>Analyse locale des dates, de la localisation, de l’appareil et du logiciel. La copie conserve la vidéo et l’audio d’origine.</p>
+        <label>Autre fichier MP4 ou MOV · 256 Mo max<input type="file" accept=".mp4,.mov,video/mp4,video/quicktime"></label>
+        <div role="status"></div>
+        <button data-close>Fermer</button></div>`;
+      const pane=dialog.querySelector('.mu-audit'),report=pane.querySelector('[role=status]');
+      let run=0,download;
+      const release=()=>{if(download)URL.revokeObjectURL(download);};
+      async function analyze(file,filename){
+        const index=++run;
+        release();
+        report.textContent='Lecture des métadonnées…';
+        try{
+          const r=await window.inspectShopwayVideo(await file);
+          if(!dialog.open||index!==run||!pane.isConnected)return;
+          report.innerHTML=`<b>${esc(filename)}</b>
+            <p>${r.labels.length?esc(r.labels.join(' · ')):'Aucun champ compatible détecté.'}</p>
+            ${r.software.length?`<small>${esc(r.software.join(', '))}</small>`:''}
+            ${r.protectedFile?'<p>Marqueur de provenance ou bloc protégé détecté. Fichier conservé intact.</p>':r.labels.length?'<button class="mu-primary">Télécharger la copie nettoyée</button>':''}
+            <small>Aucun envoi externe. Les filigranes intégrés à l’image restent inchangés.</small>`;
+          const btn=report.querySelector('button');
+          if(btn)btn.onclick=()=>{
+            release();
+            const link=document.createElement('a');
+            download=URL.createObjectURL(r.clean());
+            link.href=download;link.download=filename.replace(/\.(mp4|mov)$/i,'-nettoye.$1');link.click();
+          };
+        }catch(e){if(index===run)report.textContent=e.message;}
+      }
+      dialog.onclose=()=>{run++;release();report.replaceChildren();};
+      pane.querySelector('[data-close]').onclick=()=>dialog.close();
+      pane.querySelector('input').onchange=e=>{
+        const file=e.target.files[0];if(file)analyze(file,file.name);
+      };
+      dialog.showModal();
+      if(job)await analyze(mac('Movie',job.id),'Shopway-'+job.id.slice(0,8)+'.mp4');
+    }
+
     function gallery(){
       const refs=!!labels[tool];
-      const list=(refs?assets.filter(a=>a.kind===tool):jobs.filter(j=>filter==='all'||j.status===filter))
+      const list=(refs?assets.filter(a=>a.kind===tool):jobs.filter(j=>filter==='all'||j.status===filter||filter==='pending'&&generating(j)))
         .filter(a=>[a.name,a.model,a.draft?.scene,a.draft?.script].join(' ').toLowerCase().includes(search.toLowerCase()));
       const status={pending:'En cours',sending:'Envoi à vérifier',unknown:'Vérifie la console ArgoLink avant de relancer',failed:'Échec',expired:'Expirée',done:'Terminée'};
       if(!list.length)return `<div class="mu-empty"><div><i></i><i>${sym(refs?tools[tool][1]:'play')}</i><i></i></div>
@@ -243,17 +421,19 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         ${!refs&&!search&&filter==='all'?`<button data-tool="portrait">${sym('plus')} Choisir un portrait</button>`:''}</div>`;
       return `<div class="mu-grid">${list.map(a=>refs?`<article class="mu-card" data-chosen="${selected(a)}">
           ${a.kind==='voice'?`<audio controls data-media="${a.id}"></audio>`:`<button data-select="${a.id}">${thumb(a)}</button>`}
-          <b>${esc(a.name)}</b><div><button data-select="${a.id}">${selected(a)?sym('check')+' Retirer':'Utiliser'}</button><button data-delete="${a.id}" title="Supprimer du Mac">${sym('trash')}</button></div>
+          <b>${esc(a.name)}</b>${kinds[a.kind]?`<small>${esc(fullTag(a))}</small>`:''}<div><button data-select="${a.id}">${selected(a)?sym('check')+' Retirer':'Utiliser'}</button>${kinds[a.kind]?`<button data-edit-ref="${a.id}" aria-label="Modifier ${esc(a.name)}">${sym('pencil')}</button>`:''}<button data-delete="${a.id}" title="Supprimer du Mac">${sym('trash')}</button></div>
         </article>`:`<article class="mu-card">
-          ${a.status==='done'?result(a):`<div class="mu-status">${sym('video')}${status[a.status]}</div>`}
+          ${a.status==='done'?result(a):generating(a)?waitingCard(a):`<div class="mu-status">${sym('video')}${status[a.status]}</div>`}
           <b>${esc(a.draft.scene||a.draft.script)}</b>
           <small>${esc(a.name||'Muse Video 2')} · ${new Date(a.at).toLocaleDateString('fr-FR')}${a.draft.duration?' · '+a.draft.duration+' s':''} ${esc(a.draft.ratio||'')}</small>
           ${a.status==='done'&&['image/jpeg','image/png'].includes(a.mime)?`<div><button data-attach="portrait" data-id="${a.id}">+ Portrait</button><button data-attach="room" data-id="${a.id}">+ Décor</button></div>`:''}
-          <div><button data-reuse="${a.id}">${sym('repeat')} Reprendre</button>${a.status==='done'&&a.category!=='chat'?`<a download="Shopway-${a.id}.${suffix(a)}" title="Télécharger">${sym('download')}</a>`:''}</div>
+          ${a.completedAt?`<small>Généré en ${elapsed(Math.round((a.completedAt-a.at)/1000))}</small>`:''}
+          <div><button data-reuse="${a.id}">${sym('repeat')} Reprendre</button>${a.status==='done'&&a.category==='video'?`<button data-clean="${a.id}">Nettoyer</button>`:''}${a.status==='done'&&a.category!=='chat'?`<a download="Shopway-${a.id}.${suffix(a)}" title="Télécharger">${sym('download')}</a>`:''}</div>
         </article>`).join('')}</div>`;
     }
     function render(){
       if(!active())return;
+      hideMenu();
       const refs=!!labels[tool];
       shell.innerHTML=`<div class="mu-left">
         <nav>${['video','images','voice','portrait','room'].map(toolBtn).join('')}</nav>
@@ -280,28 +460,75 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         if(!selected(a)&&d.images.length>=18)return toast('18 images complémentaires maximum.');
         d.images=selected(a)?d.images.filter(k=>k!==a.id):[...d.images,a.id];
       }else{
+        replaceTag(asset(d[a.kind]),selected(a)?'':fullTag(a));
         d[a.kind]=selected(a)?null:a.id;
         if(d.voice)d.sound=true;
       }
       changed();
       render();
     }
+    const generating=j=>j.status==='pending'||j.status==='sending';
+    const elapsed=s=>s<60?s+' s':Math.floor(s/60)+' min '+String(s%60).padStart(2,'0')+' s';
+    function waitingCard(j){
+      const cover=asset(j.draft.portrait||j.draft.room||j.draft.images?.[0]);
+      return `<div class="mu-status mu-flow" data-progress="${j.id}">
+        ${cover?thumb(cover):''}<i></i><i></i><i></i>
+        <section><strong></strong><div class="mu-meter"><span></span></div><b></b><small></small></section></div>`;
+    }
+    function tick(){
+      if(!active())return;
+      const now=Date.now();
+      root.querySelectorAll('[data-progress]').forEach(node=>{
+        const j=jobs.find(a=>a.id===node.dataset.progress);
+        if(!j)return;
+        const spent=Math.max(0,Math.floor((now-j.at)/1000));
+        const recent=jobs.filter(a=>a.model===j.model&&a.status==='done'&&a.completedAt>a.at).slice(0,8).map(a=>a.completedAt-a.at).sort((a,b)=>a-b);
+        const estimate=j.category==='image'&&recent.length?recent[Math.floor(recent.length/2)]:0;
+        const remaining=j.etaAt?Math.ceil((j.etaAt-now)/1000):estimate?Math.ceil((j.at+estimate-now)/1000):null;
+        const pct=Number.isInteger(j.progress)?j.progress:null;
+        const fraction=pct!==null?pct/100:estimate?Math.min(.92,spent*1000/estimate):.45*spent/(spent+50);
+        node.style.setProperty('--soft',(22-19*fraction)+'px');
+        node.style.setProperty('--wash',String(1-.7*fraction));
+        node.classList.toggle('mu-indeterminate',pct===null&&!estimate);
+        node.querySelector('.mu-meter span').style.width=(fraction*100)+'%';
+        node.querySelector('strong').textContent=j.interrupted?'Reconnexion…':j.status==='sending'&&j.category==='video'?'Envoi…':'En cours'+(pct!==null?' · '+pct+' %':'');
+        node.querySelector('b').textContent=j.interrupted?'Nouvel essai automatique':remaining>0?'≈ '+elapsed(remaining)+' restantes':remaining!==null?'Finalisation…':j.category==='image'?'Création de l’image':j.category==='video'?'Estimation à venir':'Traitement…';
+        node.querySelector('small').textContent=elapsed(spent)+' écoulées'+(estimate?' · estimation locale':'');
+      });
+    }
+    const clock=setInterval(tick,1000);
+    function schedule(delay=12000){
+      clearTimeout(timer);
+      if(active()&&connected&&jobs.some(generating))timer=setTimeout(poll,delay);
+    }
     async function poll(){
       if(!active()||!connected)return;
-      const waiting=jobs.filter(j=>j.status==='pending');
-      if(!waiting.length)return;
-      try{
-        for(const j of waiting){
+      const waiting=jobs.filter(j=>generating(j)&&!j.local);
+      await Promise.all(waiting.map(async j=>{
+        try{
           const update=await mac('Poll',j.id);
-          if(!active())return;
-          if(update.status!==j.status){
-            Object.assign(j,update);
+          if(!active()||!jobs.includes(j))return;
+          Object.assign(j,update,{interrupted:false});
+          if(!generating(j)){
             find('.mu-gallery').innerHTML=gallery();previews();
           }
-        }
-      }catch(e){if(active()){toast(e.message,'error');timer=setTimeout(poll,30000);}return;}
-      if(active())timer=setTimeout(poll,12000);
+        }catch{j.interrupted=true;}
+      }));
+      tick();schedule();
     }
+    function submit(op,key,body,stub){
+      jobs.unshift({id:key,at:Date.now(),status:'sending',local:true,...stub});
+      search='';filter='all';
+      run(async()=>{
+        try{
+          if(op==='Generate')await save();
+          const j=await mac(op,key,body);
+          jobs=jobs.map(a=>a.id===key?j:a);
+          schedule(500);
+        }catch(e){if(active())await load();throw e;}
+      });
+    }
+
     async function load(){
       clearTimeout(timer);
       loading=true;error='';render();
@@ -312,7 +539,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         ready=true;connected=r.configured;assets=r.assets;jobs=r.jobs;scenes=r.scenes||[];
         if(!dirty)d=r.draft||empty();
         else await save();
-        timer=setTimeout(poll,12000);
+        schedule(400);
       }catch(e){ready=false;connected=false;error=e.message.replace('npm run studio','Création Shopway.command');}
       loading=false;render();
     }
@@ -339,6 +566,8 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
     root.oninput=e=>{
       const el=e.target;
       if(dialog.contains(el))return;
+      if(el.closest('.mu-mentions')){menu.query=el.value;updateOptions();return;}
+      if(el.dataset.field==='scene')return syncScene(el);
       if(el.dataset.field==='other'){other.prompt=el.value;return;}
       if(el.type==='search'){
         search=el.value;find('.mu-gallery').innerHTML=gallery();previews();
@@ -348,6 +577,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
     };
     root.onchange=e=>{
       const el=e.target,k=el.dataset.field;
+      if(dialog.contains(el))return;
       if(el.hasAttribute('data-scene-copy')&&el.value){
         const scene=scenes.find(a=>a.id===el.value);
         return run(async()=>{
@@ -371,6 +601,8 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       if(!d.scene.trim()&&!d.script.trim()){find('textarea').focus();return toast('Décris la scène ou ajoute un dialogue.');}
       if(d.voice&&!d.portrait&&!d.room&&!d.images.length)return toast('Ajoute une image avec la voix.');
       if(!d.sound&&(d.script.trim()||d.voice))return toast('Active le son pour le dialogue ou la voix.');
+      const unknown=tokens(d.scene).find(t=>!['image','audio'].includes(t)&&!assets.some(a=>selected(a)&&a.tag?.toLowerCase()===t));
+      if(unknown)return toast('Choisis @'+unknown+' dans la liste. Un personnage et un environnement par scène.');
       const snapshot=structuredClone(d),key=crypto.randomUUID();
       dialog.innerHTML=`<form method="dialog"><h2>Confirmer la génération</h2>
       <p>${esc(name)} · Muse Video 2 (muse-video-2) · ${d.duration} s · ${d.ratio} · 720p</p>
@@ -381,14 +613,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       dialog.returnValue='';
       dialog.onclose=()=>{
         if(dialog.returnValue!=='ok'||!active())return;
-        run(async()=>{
-          await save();
-          try{
-            const j=await mac('Generate',key,{confirmed:true,draft:snapshot});
-            jobs.unshift(j);search='';filter='all';clearTimeout(timer);
-            if(active())timer=setTimeout(poll,12000);
-          }catch(e){if(active())await load();throw e;}
-        });
+        submit('Generate',key,{confirmed:true,draft:snapshot},{model:'muse-video-2',category:'video',name:'Muse Video 2',draft:snapshot});
       };
       dialog.showModal();
     }
@@ -401,6 +626,10 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         return show(k);
       }
       if(busy)return;
+      if(b.hasAttribute('data-choice'))return pickChoice(b.dataset.choice);
+      if(b.dataset.createRef)return editReference(b.dataset.createRef);
+      if(b.dataset.editRef)return editReference(tool,asset(b.dataset.editRef));
+      if(b.hasAttribute('data-clean'))return privacy(jobs.find(j=>j.id===b.dataset.clean));
       if(b.dataset.attach)return run(async()=>{
         const kind=b.dataset.attach;
         const j=jobs.find(x=>x.id===b.dataset.id);
@@ -440,7 +669,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       if(mu==='retry')return load();
       if(mu==='connect')return run(async()=>{
         await mac('Key');connected=true;toast('Clé vérifiée sur le Mac.');tool='video';
-        clearTimeout(timer);timer=setTimeout(poll,12000);
+        clearTimeout(timer);schedule(400);
       });
       if(mu==='disconnect'&&confirm('Retirer la clé ArgoLink du Mac pour tous les profils de cet espace ?'))return run(async()=>{
         await mac('Disconnect');connected=false;
