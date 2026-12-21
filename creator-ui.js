@@ -1152,7 +1152,30 @@ window.shopwayCreator = function ({
     }
     personal.sync();
   }
-  return { render, sidebar, tab:()=>library.mode,openTab:k=>{
+  function apiSettings(){
+    const box=document.createElement('section');
+    box.className='ws-panel studio-api';
+    document.querySelector('#ws-content .ws-page-heading')?.after(box);
+    async function refresh(op='State'){
+      box.innerHTML='<span role="status">Vérification ArgoLink…</span>';
+      try{
+        if(op!=='State')await library.mac('muse'+op,'self');
+        const {configured}=await library.mac('museState','self');
+        box.innerHTML=`<div><h2>Clés API</h2><strong>ArgoLink · ${configured?'Connecté':'Non connecté'}</strong>
+          <p>La clé se saisit dans une fenêtre macOS et reste sur ce Mac.</p></div>
+          <button data-key-action="Key">${configured?'Remplacer la clé':'Connecter ma clé'}</button>
+          ${configured?'<button data-key-action="Disconnect">Déconnecter</button>':''}`;
+      }catch(e){
+        box.innerHTML=`<div><h2>Clés API · ArgoLink</h2><p role="alert">${esc(e.message.replace('npm run studio','Création Shopway.command'))}</p></div><button data-key-action="State">Réessayer</button>`;
+      }
+    }
+    box.onclick=e=>{
+      const op=e.target.dataset.keyAction;
+      if(op&&(op!=='Disconnect'||confirm('Retirer la clé ArgoLink du Mac pour tous les profils de cet espace ?')))refresh(op);
+    };
+    refresh();
+  }
+  return { render, sidebar, apiSettings, tab:()=>library.mode,openTab:k=>{
     if(['create','board','new','library','ideas','shoot','scenes','captures'].includes(k))library.reset(k,'',false);
   },stop:()=>{ creation.stop();stop();desk.unmount();document.querySelector('.tr-scope')?.remove(); } };
 };

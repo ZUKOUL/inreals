@@ -1300,6 +1300,7 @@
     } catch (error) {
       if (token === app.routeToken) setContent(pageTitle('Settings', 'Manage your business details, locale and notifications.') + errorState(error));
     }
+    if(localCreator&&token===app.routeToken)creatorUI.apiSettings();
   }
 
   const DEFAULT_PRICE_MIX = [

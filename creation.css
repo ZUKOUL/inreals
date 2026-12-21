@@ -297,3 +297,18 @@ body:has(.mu-viewer[open]){overflow:hidden}
 }
 html[data-theme=dark] .ws-app[data-desk=today]{--desk-bg:#1A1A1A}
 .cr-page .mu .mu-details p{color:#f3f3f3;font-size:14px}
+
+.studio-api{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:20px;margin:0 0 20px;background:var(--ws-surface);color:var(--ws-strong)}
+.studio-api div{flex:1 1 270px}
+.studio-api h2{margin:0 0 10px;font-size:18px}
+.studio-api p{margin:5px 0;color:var(--ws-default)}
+.studio-api button{border:1px solid var(--ws-border);border-radius:10px;padding:10px 14px;background:var(--ws-selected);color:var(--ws-strong);cursor:pointer}
+.studio-api button:hover{border-color:currentColor}
+.cr-page .mu .mu-card b,.cr-page .mu .mu-card small,.cr-page .mu .mu-details p{font-weight:400;letter-spacing:normal}
+.cr-page .mu .mu-card :is(button,a),.cr-page .mu .mu-viewer :is(button,a,b){font-weight:500}
+.cr-page .mu :is(.mu-viewer a[download],button[data-again],button.mu-library,.mu-empty button,.mu-notice button){
+ background:#fafafa;color:#151515;filter:none
+}
+.cr-page .mu :is(.mu-viewer a[download],button[data-again],button.mu-library,.mu-empty button,.mu-notice button):hover{
+ background:#dedede;color:#111;filter:none
+}

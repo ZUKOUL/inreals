@@ -343,10 +343,8 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       <button type="button" class="mu-primary" data-mu="review" title="Génération payante sur ArgoLink avec le texte et les références sélectionnées" ${busy?'disabled':''}>${sym('spark')}${busy?'Envoi…':'Générer · ≈ '+price(d)}</button></footer>`;
     }
     function plugins(){
-      return `<div class="mu-info"><i>${mark}</i><h2>ArgoLink</h2><p>${connected?'Clé enregistrée sur ce Mac.':'Utilise ta clé personnelle pour Muse Video 2.'}</p>
-      <button class="mu-primary" data-mu="${ready?'connect':'retry'}" ${busy||loading?'disabled':''}>${busy?'Vérification…':!ready?'Reconnecter le Mac':connected?'Remplacer la clé':'Connecter ma clé'}</button>
-      ${connected?'<button data-mu="disconnect">Déconnecter ArgoLink</button>':''}
-      <p>Ouvre <strong>Création Shopway.command</strong> sur le Mac. La saisie se fait dans une fenêtre macOS. Seul le solde est consulté pour vérifier la clé.</p>
+      return `<div class="mu-info"><i>${mark}</i><h2>ArgoLink</h2>
+      <button class="mu-primary" data-nav="settings">Gérer les clés API dans les paramètres</button>
       <button data-mu="models" class="mu-generate">Catalogue des modèles</button><button data-clean="">Nettoyer une vidéo</button><p>Une clé standard donne accès aux différentes familles de modèles. Le prix dépend du modèle sélectionné.</p>
       <a href="https://argolink.io/fr/models/muse-video-2" target="_blank" rel="noreferrer">Voir le tarif ArgoLink ↗</a></div>`;
     }
@@ -926,6 +924,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       if(!active())return;
       hideMenu();
       const refs=!!labels[tool];
+      shell.setAttribute('aria-busy',String(loading));
       shell.innerHTML=`<div class="mu-left">
         <nav>${['video','images','voice','portrait','room'].map(toolBtn).join('')}</nav>
         ${tool==='video'?(current?composer():video()):refs?reference():plugins()}</div>
@@ -934,8 +933,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           <button data-mu="models" class="mu-library">${sym('grid')}Modèles</button>
           ${refs?'':`<select aria-label="Filtrer les créations" data-filter><option value="all">Toutes</option><option value="favorites">Favoris</option><option value="pending">En cours</option><option value="done">Terminées</option><option value="failed">Échecs</option></select>`}
           <label>${sym('search')}<input type="search" aria-label="Rechercher dans la galerie" placeholder="Rechercher" value="${esc(search)}"></label></div>
-          <div class="mu-notice" role="status">${sym('help')}<span>${loading?'Connexion au Mac…':error?esc(error):connected?'ArgoLink connecté · Fichiers sur ce Mac':'Connecte ta clé ArgoLink sur le Mac.'}</span>
-          <button data-mu="${error?'retry':'plugins'}">${error?'Réessayer':connected?'Gérer':'Connecter'}</button></div>
+          ${error?`<div class="mu-notice" role="alert"><span>${esc(error)}</span><button data-mu="retry">Réessayer</button></div>`:''}
           <div class="mu-gallery">${gallery()}</div>
         </div>`;
       countPrompt();
@@ -1203,13 +1201,6 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       if(mu==='other')return generateOther();
       if(mu==='plugins')return show('plugins');
       if(mu==='retry')return load();
-      if(mu==='connect')return run(async()=>{
-        await mac('Key');connected=true;toast('Clé vérifiée sur le Mac.');tool='video';
-        clearTimeout(timer);schedule(400);
-      });
-      if(mu==='disconnect'&&confirm('Retirer la clé ArgoLink du Mac pour tous les profils de cet espace ?'))return run(async()=>{
-        await mac('Disconnect');connected=false;
-      });
       if(mu==='review')return generateMuse();
       if(mu==='mode'){
         dialog.innerHTML=`<form method="dialog"><h2>Mode vidéo</h2>
