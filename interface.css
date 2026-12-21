@@ -95,3 +95,45 @@
 .ws-app .mu .mu-card b{font-weight:400!important}
 .ws-app .tr-follow [hidden],.ws-app .lib [hidden]{display:none!important}
 @media(max-width:760px){.ws-app .tr-nav{flex-wrap:nowrap;justify-content:flex-start}}
+
+/* Navigation, profil et raccourcis */
+.ws-app[data-sidebar] .ac-side{--nav-glow:#c4cbd68c}
+[data-theme=light] .ws-app[data-sidebar] .ac-side{--side-bg:#f6f7f9}
+.ws-app .ac-side button.ac-owner{
+ margin:0 12px 12px;width:calc(100% - 24px);min-height:38px;flex:none;
+ border:1px solid var(--side-key);padding:0 8px;background:var(--side-over);gap:8px
+}
+.ac-owner [data-ac-label]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:left}
+.ws-app .ac-side .ac-owner .ws-icon{width:14px;height:14px}
+.ws-app .ac-side .ac-owner .ac-photo{display:grid;place-items:center;flex:none;width:23px;height:23px;border-radius:7px;background:white;box-shadow:0 1px 3px #0002;overflow:hidden}
+.ac-orb{width:17px;height:17px;border-radius:50%;background:linear-gradient(32deg,#bf3204,#ff6300 43%,#ffb22e 46%,#fff5ba 49%,#ff7514 54%,#ffce46 82%,#ff8b16);box-shadow:inset 1px 1px 2px #fff6,inset -2px -2px 3px #a6301433}
+.ac-pins{margin-top:18px;padding-bottom:8px}
+.ws-app .ac-side .ac-pins h3{margin:0 10px 6px;font-size:12px;color:var(--side-muted);font-weight:400!important}
+.ws-app .ac-side .ac-pins button[data-pin]{display:flex;align-items:center;width:100%;margin:0 0 3px;gap:9px;padding:0 10px;border:0;border-radius:10px;min-height:var(--side-row);font-size:13px;color:var(--side-text)}
+.ws-app .ac-side .ac-pins button:hover{background:var(--side-over)}
+.ws-app .ac-side :is(.ac-local button,.ws-nav-item,summary,.ac-pref,.ac-owner,.ac-pins button) .ws-icon{width:17px;height:17px;flex:none}
+.ws-app .ac-side .ac-local>button[data-launch=home]{margin-top:12px;color:var(--side-muted)}
+.ws-app .ac-side :is(.ws-nav-item[aria-current=page],.ac-local button[aria-pressed=true],.ac-pins button[aria-pressed=true],.ac-owner[aria-current=page]){
+ background:radial-gradient(ellipse 42% 60% at 50% 115%,var(--nav-glow),transparent 80%),var(--side-raised);box-shadow:var(--side-rim)
+}
+.ws-app :is(.tr-nav,.mu-left nav,.fn-toggle,.lib-nav,.cr-tabs) :is(button[aria-pressed=true],button.is-active){
+ background:radial-gradient(ellipse 66% 70% at 50% 108%,#9a9ea4,#5a5e6440 48%,transparent 80%),var(--ui-lift)
+}
+@media(min-width:901px){
+ .ws-app[data-compact] .ac-side :is(.ac-pins,.ac-owner [data-ac-label],.ac-owner .ws-icon){display:none}
+ .ws-app[data-compact] .ac-side button.ac-owner{margin-inline:auto;width:36px;padding:0;justify-content:center}
+}
+
+/* Réserver le même espace au chevron dans les listes simples. */
+@media (forced-colors:none){
+ .ws-app .ws-content select:not([multiple],[size],.fn-picker select){
+  appearance:none;
+  padding-right:30px!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23878787' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important;
+  background-size:14px 14px!important;
+  background-position:right 10px center!important;
+  text-overflow:ellipsis
+ }
+}
+.ws-app .mu .mu-toolbar select{padding-left:10px}
