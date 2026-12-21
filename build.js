@@ -18,6 +18,7 @@ const files = [
   'dashboard.js',
   'dashboard.css',
   'performance.css',
+  'interface.css',
   'performance.js',
   'store.html',
   'store.css',

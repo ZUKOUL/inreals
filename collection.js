@@ -293,6 +293,7 @@ window.shopwayCollection=function({api,report,esc,icon,showModal,closeModal,stat
     const filter=(id,title,opts,current)=>`<select data-filter="${id}" aria-label="${title}">${option('',title,current)+[...new Set(opts.filter(Boolean))].sort().map(v=>option(v,v,current)).join('')}</select>`;
     return `<section class="lib" data-collection data-layout="${funnel?'tunnel':'grid'}">
       ${toolbar()}
+      <label class="tr-find lib-find">${icon('search')}<input type="search" data-find aria-label="Rechercher dans les vidéos" placeholder="Rechercher une vidéo, un sujet, des paroles…" value="${esc(term)}"></label>
       <details class="lib-import" ${all.length||funnel?'':'open'}><summary>Importer plusieurs liens</summary>
       <textarea data-links placeholder="Un lien par ligne · 100 vidéos maximum" aria-label="Liens des vidéos"></textarea>
       <select aria-label="Objectif des vidéos importées" data-batch-goal>${choices(funnel?activeGoal:'')}</select>
@@ -304,7 +305,7 @@ window.shopwayCollection=function({api,report,esc,icon,showModal,closeModal,stat
       <div data-stage-info></div>
       <div data-empty></div>
       <div data-results>
-      <div class="lib-filters"><input data-find aria-label="Rechercher dans les vidéos" placeholder="Titre, sujet, paroles…" value="${esc(term)}">
+      <div class="lib-filters">
       ${filter('kind','Formats',all.map(i=>i.format),kind)}${filter('theme','Thèmes',all.map(i=>i.theme),theme)}
       <select aria-label="Durée" data-filter="length">${option('','Durée',length)+option('short','Moins de 30 s',length)+option('med','30 à 60 s',length)+option('long','Plus de 60 s',length)}</select>
       <select aria-label="Trier par" data-filter="sort">${option('date','Ajouts récents',sort)+option('views','Plus vues',sort)+option('duration','Plus courtes',sort)}</select></div>

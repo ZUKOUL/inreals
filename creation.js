@@ -113,7 +113,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     const cleanup=stop;
     stop=()=>{observer.disconnect();cleanup();};
     const toolBtn=k=>`<button data-tool="${k}" aria-pressed="${(tool==='video'&&current?({image:'images',audio:'voice'})[current.category]||'video':tool)===k}">${sym(tools[k][1])}${tools[k][0]}</button>`;
-    const pick=()=>`<div class="mu-launch"><button data-mu="tools" aria-expanded="false">${sym('spark')}Outils</button>
+    const pick=()=>`<div class="mu-launch"><button data-mu="tools" aria-expanded="false">${sym('tools')}Outils</button>
       <div class="mu-picker" hidden><b>Outils</b><div>${Object.keys(tools).map(toolBtn).join('')}</div></div></div>`;
     const categories={video:'Vidéo',image:'Image',audio:'Audio',chat:'Texte'};
     let models=[],current=null,category='video',other={prompt:'',ratio:'9:16',duration:5};
@@ -176,7 +176,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         <label>Résolution<select data-field="photo-resolution">${options(resolutions,photo.resolution)}</select></label></div>`:''}
       ${unit==null?`<small class="mu-caption"><a target="_blank" rel="noreferrer" href="https://argolink.io/fr/models/${esc(m.id)}">Vérifier le tarif ArgoLink ↗</a></small>`:''}
       <footer><div class="mu-step"><button data-count="-1" aria-label="Une image de moins" ${photo.count<=1?'disabled':''}>−</button>${photo.count} / ${maxOutputs}<button data-count="1" aria-label="Une image de plus" ${photo.count>=maxOutputs?'disabled':''}>+</button></div>
-      <button class="mu-primary" type="button" data-mu="photo" ${busy?'disabled':''}>${sym('spark')}${busy?'Génération…':'Générer · '+rate}</button></footer>`;
+      <button class="mu-primary" type="button" data-mu="photo" ${busy?'disabled':''}>${sym('play')}${busy?'Génération…':'Générer · '+rate}</button></footer>`;
     }
     async function addPhotos(files){
       if(!files.length||busy||!ready||dialog.open)return;
@@ -290,7 +290,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       ${m.ratios.length?`<div class="mu-options"><label>Format · ${esc(m.resolution)}<select data-field="format">${options(m.ratios,other.ratio)}</select></label>
         ${m.min?`<label>Secondes<select data-field="seconds">${options(choices(m),other.duration)}</select></label>`:''}</div>`:''}
       ${m.rate==null||m.category==='audio'?`<small class="mu-caption">${quote(m)} · <a target="_blank" rel="noreferrer" href="https://argolink.io/fr/models/${esc(m.id)}">Voir le tarif ↗</a></small>`:''}
-      <footer><button type="button" class="mu-primary" data-mu="other" title="Génération payante sur ArgoLink · ${quote(m)}" ${busy?'disabled':''}>${sym('spark')}${busy?'Génération…':'Générer'+(m.rate!=null&&m.category!=='audio'?' · '+quote(m):' · payant')}</button></footer>`;
+      <footer><button type="button" class="mu-primary" data-mu="other" title="Génération payante sur ArgoLink · ${quote(m)}" ${busy?'disabled':''}>${sym('play')}${busy?'Génération…':'Générer'+(m.rate!=null&&m.category!=='audio'?' · '+quote(m):' · payant')}</button></footer>`;
     }
     function generateOther(){
       if(!connected)return show('plugins');
@@ -313,7 +313,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       return tag==='img'?`<img ${attrs} alt="${esc(a.name)}">`:`<${tag} playsinline preload="metadata" controls ${attrs}></${tag}>`;
     }
     const suffix=a=>({'image/png':'png','image/webp':'webp','image/jpeg':'jpg','audio/mpeg':'mp3'}[a.mime]||'mp4');
-    const meta=()=>`<button class="mu-row" data-mu="models"><i>${current?sym("spark"):mark}</i><span><small>Modèle · ArgoLink</small>${esc(current?.name||"Muse Video 2")}</span>${sym('chevron-right')}</button>`;
+    const meta=()=>`<button class="mu-row" data-mu="models"><i>${current?sym("stack"):mark}</i><span><small>Modèle · ArgoLink</small>${esc(current?.name||"Muse Video 2")}</span>${sym('chevron-right')}</button>`;
     const thumb=a=>a&&a.kind!=='voice'?`<img data-media="${a.id}" alt="">`:sym(a?'audio':'plus');
     const options=(arr,val)=>arr.map(x=>`<option ${x===val?'selected':''}>${esc(String(x))}</option>`).join('');
     function refButtons(keys){
@@ -340,7 +340,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       <button class="mu-row" data-mu="output" aria-expanded="${openOutput}"><i>${sym('sliders')}</i><span><small>Sortie</small>${d.ratio} &nbsp;|&nbsp; 720p &nbsp;|&nbsp; ${d.duration} s</span>${sym(openOutput?'chevron-down':'chevron-right')}</button>
       ${openOutput?`<div class="mu-options"><label>Format<select data-field="ratio">${options(['9:16','16:9','1:1','4:3','3:4','21:9'],d.ratio)}</select></label><label>Durée en secondes<select data-field="duration">${options(Array.from({length:27},(_,i)=>i+4),d.duration)}</select></label></div>`:''}
       <footer><div class="mu-step"><button data-mu="less" aria-label="Retirer une seconde" ${d.duration===4?'disabled':''}>−</button>${d.duration} s<button data-mu="more" aria-label="Ajouter une seconde" ${d.duration===30?'disabled':''}>+</button></div>
-      <button type="button" class="mu-primary" data-mu="review" title="Génération payante sur ArgoLink avec le texte et les références sélectionnées" ${busy?'disabled':''}>${sym('spark')}${busy?'Envoi…':'Générer · ≈ '+price(d)}</button></footer>`;
+      <button type="button" class="mu-primary" data-mu="review" title="Génération payante sur ArgoLink avec le texte et les références sélectionnées" ${busy?'disabled':''}>${sym('play')}${busy?'Envoi…':'Générer · ≈ '+price(d)}</button></footer>`;
     }
     function plugins(){
       return `<div class="mu-info"><i>${mark}</i><h2>ArgoLink</h2>
@@ -753,7 +753,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       const voice=tool==='voice';
       const copy={portrait:'Crée un personnage avec une photo de face et sa voix. Utilise @ pour le retrouver dans ta scène.',room:'Enregistre une photo de ta chambre pour retrouver les mêmes meubles et la même lumière.',voice:'Choisis une voix autorisée, claire et sans musique. Muse s’en inspire sans garantir un timbre identique. Une image est nécessaire.',images:'Ajoute des références pour les vêtements, les accessoires ou le style du plan.'};
       return `<div class="mu-info"><i>${sym(tools[tool][1])}</i><h2>${labels[tool]}</h2><p>${copy[tool]}</p>
-      ${['images','voice'].includes(tool)?`<button class="mu-generate" data-mu="models">${sym('spark')} Générer ${voice?'un audio':'une image'}</button>`:''}
+      ${['images','voice'].includes(tool)?`<button class="mu-generate" data-mu="models">${sym('play')} Générer ${voice?'un audio':'une image'}</button>`:''}
       ${kinds[tool]?`<button data-create-ref="${tool}" class="mu-generate" ${!ready?'disabled':''}>${sym('plus')} Créer ${single[tool]}</button>`:''}
       <label class="mu-drop">${sym('upload')}${busy?'Import…':'Importer sur le Mac'}<small>${voice?'MP3 ou WAV · 15 Mo':'JPEG ou PNG · 20 Mo'}</small>
       <input type="file" aria-label="Importer ${labels[tool]}" accept="${voice?'audio/mpeg,audio/wav,.wav,.mp3':'image/png,image/jpeg'}" ${busy||!ready?'disabled':''}></label>

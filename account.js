@@ -91,7 +91,7 @@ window.shopwayAccount = (() => {
     ['create','Studio','briefs',['create','board','studio']],
     ['avatars','Marque','discovery',['avatars','scenes','references']]
   ];
-  const symbols={today:'calendar',overview:'layout',create:'spark',board:'grid',studio:'repeat',ideas:'note',shoot:'play',scenes:'media',avatars:'users',
+  const symbols={today:'calendar',overview:'layout',create:'studio',board:'grid',studio:'repeat',ideas:'note',shoot:'play',scenes:'media',avatars:'users',
     tracking:'radar',growth:'stats',library:'folder',captures:'download',references:'book'};
   let appIcon;
   const pref='shopway.navigation.v1';

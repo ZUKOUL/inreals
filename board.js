@@ -136,7 +136,7 @@ window.shopwayBoard = function ({
           const c = enrich(row);
           return `<article class="swb-tile ${c.note ? 'swb-paper' : ''}" data-node="${c.id}">
         <button type="button" data-open-card="${c.id}" aria-label="${esc(c.title)}">
-         ${c.note ? '<span class="swb-jot">' + icon('note') + '<b>' + esc(c.title) + '</b><span>' + esc(c.note) + '</span></span>' : cover(c) + '<span class="swb-caption"><b>' + esc(c.title) + '</b><small>' + (c.analysed || c.replies ? icon('spark') : '') + esc([c.views != null ? amount(c.views) + ' vues' : '', c.format || '', !c.format && c.analysed ? 'Analysée' : ''].filter(Boolean).join(' · ') || c.platform) + '</small></span>'}
+         ${c.note ? '<span class="swb-jot">' + icon('note') + '<b>' + esc(c.title) + '</b><span>' + esc(c.note) + '</span></span>' : cover(c) + '<span class="swb-caption"><b>' + esc(c.title) + '</b><small>' + (c.analysed || c.replies ? icon('bar-chart') : '') + esc([c.views != null ? amount(c.views) + ' vues' : '', c.format || '', !c.format && c.analysed ? 'Analysée' : ''].filter(Boolean).join(' · ') || c.platform) + '</small></span>'}
         </button>
         <button type="button" data-mark="${c.id}" aria-label="Sélectionner ${esc(c.title)}">${icon('check')}</button>
       </article>`;
@@ -224,7 +224,7 @@ window.shopwayBoard = function ({
         (chosen.some((id) => card(id)?.cluster) ? btn('unpack', 'Dissocier') : '') +
         btn('forget', 'Retirer') +
         (u.panel !== 'detail'
-          ? btn('detail', 'IA' + (chosen.length > 1 ? ' · ' + chosen.length : ''), 'spark', '', 'swb-ai')
+          ? btn('detail', 'IA' + (chosen.length > 1 ? ' · ' + chosen.length : ''), 'bar-chart', '', 'swb-ai')
           : '')
       : '';
     transform();
@@ -315,7 +315,7 @@ window.shopwayBoard = function ({
             : u.panel === 'group'
               ? 'Nom du groupe'
               : 'Studio IA';
-    const top = `<header><b>${icon(u.panel === 'detail' ? 'spark' : 'stack')}${name}</b>${btn('close', '', 'close', '', '', 'Fermer le panneau')}</header>`;
+    const top = `<header><b>${icon(u.panel === 'detail' ? 'bar-chart' : 'stack')}${name}</b>${btn('close', '', 'close', '', '', 'Fermer le panneau')}</header>`;
     let body = '';
     if (u.panel === 'browse') {
       const type =
@@ -440,7 +440,7 @@ window.shopwayBoard = function ({
     <div class="swb-foot">
     <small data-b-progress role="status" hidden></small>
     ${u.chosen.length > 1 ? '<small>L’analyse porte sur la première carte. L’écriture utilise les textes disponibles de la sélection.</small>' : ''}
-    <div>${canAnalyse ? btn('analyse', a.summary ? 'Réanalyser' : 'Analyser', 'spark', '', 'swb-ai') : ''}${ready ? btn('draft', avatar() === 'self' ? 'Adapter à mon profil' : 'Adapter à ' + current().name, '', '', 'swb-main') : ''}</div>
+    <div>${canAnalyse ? btn('analyse', a.summary ? 'Réanalyser' : 'Analyser', 'bar-chart', '', 'swb-ai') : ''}${ready ? btn('draft', avatar() === 'self' ? 'Adapter à mon profil' : 'Adapter à ' + current().name, '', '', 'swb-main') : ''}</div>
     <form data-b-ask><textarea aria-label="Question ou consigne" rows="2" maxlength="1200" placeholder="Pose une question ou précise le format…">${esc(u.input)}</textarea><button title="Poser la question" aria-label="Poser la question">${icon('arrow')}</button></form></div>`;
   }
   async function processRun(who, run, resume = false) {

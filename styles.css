@@ -274,7 +274,7 @@ body[data-current-page="dashboard"] .page[data-page="dashboard"] {
 }
 
 .acme-brand-mark::before {
-  content: "✦";
+  content: "S";
   font-size: 18px;
   line-height: 1;
 }

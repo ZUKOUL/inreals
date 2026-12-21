@@ -31,7 +31,7 @@ window.shopwayTracking = function ({
     if (!byAvatar.has(avatar()))
       byAvatar.set(avatar(), {
         who: '',
-        tab: 'organic',
+        tab: 'following',
         sort: 'date',
         q: '',
         period: 0,
@@ -103,6 +103,7 @@ window.shopwayTracking = function ({
   const badge = (c) =>
     `<span class="tr-initial">${pic(brand(c.id).portrait) || esc(c.name.slice(0, 1).toUpperCase())}</span>`;
   const names = {
+    following: 'Influenceurs suivis',
     organic: 'Organique',
     ad: 'Publicités',
     tests: 'Tests créatifs',
@@ -152,9 +153,9 @@ window.shopwayTracking = function ({
     const meta = brand(c?.id);
     return `<section class="tr-root">
       <div class="tr-head"><div class="tr-id"><span class="tr-mark">${icon('radar')}</span><h1>${document.querySelector('.ws-app').dataset.mini==='tracking'?'Radar':'Tracking'}</h1></div>${tabs()}
-       <div class="tr-actions">${btn('brand', icon('plus') + 'Concurrent', '', 'tr-btn')}${btn('add', icon('plus') + (u.tab === 'ad' ? 'Publicité' : 'Contenu'), '', 'tr-btn tr-dark')}</div></div>
+       <div class="tr-actions">${btn('brand', icon('plus') + 'Concurrent', '', u.tab==='following'?'tr-btn tr-dark':'tr-btn')}${btn('add', icon('plus') + (u.tab === 'ad' ? 'Publicité' : 'Contenu'), '', u.tab==='following'?'tr-btn':'tr-btn tr-dark')}</div></div>
       ${
-        all.length
+        all.length&&u.tab!=='following'
           ? `<div class="tr-profile"><label class="tr-picker">
         ${c ? badge(c) : icon('users')}<span>${esc(c?.name || 'Tous les comptes')}</span>${icon('chevron-down')}
         <select aria-label="Choisir le concurrent">${opts([['', 'Tous les comptes'], ...all.map((p) => [p.id, p.name + ' · ' + p.platform])], u.who)}</select></label>
@@ -177,7 +178,7 @@ window.shopwayTracking = function ({
         .map(([k, label]) =>
           btn(
             'tab',
-            label +
+            icon(({following:'users',organic:'play',ad:'megaphone',tests:'layout',pages:'link',hooks:'note',brand:'tag',log:'clock'})[k])+label +
               (['ad', 'organic'].includes(k)
                 ? ' <small>' + pool.filter((x) => x.kind === k).length + '</small>'
                 : ''),
@@ -190,8 +191,29 @@ window.shopwayTracking = function ({
       <div class="tr-feedback" role="status">${esc(u.busy || u.feedback || '')}</div>
       ${u.tab === 'organic' && c && meta.observed ? `<small class="tr-asof">Dernier relevé · ${stamp(meta.observed)}${meta.watch ? ' · Suivi automatique' : ''}</small>` : ''}
       ${discovery()}
-      ${['organic', 'ad'].includes(u.tab) ? gallery(pool) : u.tab === 'pages' ? destinations(pool) : u.tab === 'brand' ? branding() : u.tab === 'log' ? timeline(pool) : groups(pool)}
+      ${u.tab==='following'?following(all):['organic', 'ad'].includes(u.tab) ? gallery(pool) : u.tab === 'pages' ? destinations(pool) : u.tab === 'brand' ? branding() : u.tab === 'log' ? timeline(pool) : groups(pool)}
       </section>`;
+  }
+  function following(all){
+    const records=items();
+    const counts=new Map();
+    for(const row of records){
+      const totals=counts.get(row.competitor)||{organic:0,ad:0};
+      if(row.kind==='ad'||row.kind==='organic')totals[row.kind]++;
+      counts.set(row.competitor,totals);
+    }
+    return `<div class="tr-follow">
+      <label class="tr-find">${icon('search')}<input type="search" data-find-profile placeholder="Rechercher un influenceur" aria-label="Rechercher un influenceur"></label>
+      <div class="tr-summary"><span data-profile-count>${all.length} profil${all.length===1?'':'s'}</span>
+      <select aria-label="Filtrer par plateforme" data-profile-network>${opts([['','Toutes les plateformes'],...[...new Set(all.map(a=>a.platform).filter(Boolean))].map(x=>[x,x])],'')}</select></div>
+      <div class="tr-scroll"><table><thead><tr>${['Influenceur','Plateforme','Abonnés','Organique','Publicités','Dernier relevé'].map(t=>'<th>'+t+'</th>').join('')}</tr></thead>
+      <tbody>${all.map(a=>{
+        const m=brand(a.id),n=counts.get(a.id);
+        return `<tr data-network="${esc(a.platform||'')}" data-match="${esc([a.name,a.url,a.platform].join(' ').toLowerCase())}">
+        <td>${btn('inspect',badge(a)+esc(a.name),a.id)}</td><td>${esc(a.platform||'—')}</td><td>${m.followers==null?'—':fmt(m.followers)}</td>
+        <td>${n?.organic||0}</td><td>${n?.ad||0}</td><td>${m.observed?stamp(m.observed):'—'}</td></tr>`;
+      }).join('')}</tbody></table></div>
+      <p data-no-profile ${all.length?'hidden':''}>${all.length?'Aucun profil trouvé.':'Ajoute un concurrent pour suivre ses publications et ses publicités.'}</p></div>`;
   }
   function discovery() {
     const u = ui(),
@@ -1249,6 +1271,11 @@ window.shopwayTracking = function ({
       r = items().find((x) => x.id === v);
     if (k === 'board') return onBoard(v?[v]:[...ui().selected]);
     if (k === 'close') return closeModal();
+    if(k==='inspect'){
+      Object.assign(u,{who:v,tab:'organic',q:'',feedback:'',page:''});
+      u.selected.clear();
+      return draw();
+    }
     if (k === 'tab') {
       u[k] = v;
       u.q = u.page = u.feedback = '';
@@ -1382,6 +1409,16 @@ window.shopwayTracking = function ({
   });
   document.addEventListener('input', (e) => {
     const el = e.target;
+    if(el.matches('[data-find-profile],[data-profile-network]')){
+      const q=$('[data-find-profile]').value.trim().toLowerCase(),network=$('[data-profile-network]').value;
+      let total=0;
+      for(const row of document.querySelectorAll('.tr-follow [data-network]')){
+        row.hidden=!(row.dataset.match.includes(q)&&(!network||network===row.dataset.network));
+        if(!row.hidden)total++;
+      }
+      $('[data-profile-count]').textContent=total+(total===1?' profil':' profils');
+      $('[data-no-profile]').hidden=total>0;
+    }
     if (el.matches('[data-tr-query]')) {
       ui().q = el.value;
       ui().selected.clear();
@@ -1399,6 +1436,7 @@ window.shopwayTracking = function ({
     const el = e.target;
     if (el.matches('.tr-scope select,.tr-picker select')) {
       ui().who = el.value;
+      if(ui().tab==='following'&&el.value)ui().tab='organic';
       ui().page = ui().feedback = ui().q = '';
       ui().selected.clear();
       draw();

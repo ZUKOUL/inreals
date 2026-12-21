@@ -1088,7 +1088,7 @@ function renderOpsProductPerformance(gross, sales) {
         <div class="ops-product-stats">
           <div class="ops-product-stat"><span>Orders</span><strong>${formatNumber(product.sales)}</strong></div>
           <div class="ops-product-stat"><span>Revenue</span><strong>${formatCurrency(product.revenue)}</strong></div>
-          <div class="ops-product-stat"><span>Rate</span><strong class="ops-product-stars">★ ${product.rate.toFixed(1)}</strong></div>
+          <div class="ops-product-stat"><span>Rate</span><strong class="ops-product-stars">${product.rate.toFixed(1)}</strong></div>
         </div>
       </article>
     `).join('');
