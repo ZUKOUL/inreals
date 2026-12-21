@@ -1229,7 +1229,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       return tabs+`<div class="mu-grid">${list.map((a,i)=>refs?`<article class="mu-card" data-chosen="${selected(a)}">
           ${a.kind==='voice'?`<audio controls data-media="${a.id}"></audio>`:`<button data-select="${a.id}">${thumb(a)}</button>`}
           <b>${esc(a.name)}</b>${kinds[a.kind]?`<small>${esc(fullTag(a))}${a.voiceId?' · '+esc(asset(a.voiceId)?.name||''):''}</small>`:''}<div><button data-select="${a.id}">${selected(a)?sym('check')+' Retirer':'Confirmer'}</button>${kinds[a.kind]?`<button data-edit-ref="${a.id}" aria-label="Modifier ${esc(a.name)}">${sym('pencil')}</button>`:''}<button data-delete="${a.id}" title="Supprimer du Mac">${sym('trash')}</button></div>
-        </article>`:dayHeading(list,i)+(a.status==='done'&&['video','image'].includes(a.category)?compactCard(a):`<article class="mu-card">
+        </article>`:dayHeading(list,i)+(waitingCount(a)>1?waitingBatch(a):a.status==='done'&&['video','image'].includes(a.category)?compactCard(a):`<article class="mu-card">
           ${a.status==='done'&&a.category==='image'?`<button class="mu-open" data-view="${a.id}" aria-label="Agrandir l’image">${result(a)}${a.favorite?sym('heart'):''}</button>`:a.status==='done'?result(a):generating(a)?waitingCard(a):`<div class="mu-status">${sym('video')}${status[a.status]}</div>`}
           <b>${esc(a.draft.scene||a.draft.script)}</b>
           <small>${esc(a.name||'Muse Video 2')} · ${new Date(a.at).toLocaleDateString('fr-FR')}${a.draft.duration?' · '+a.draft.duration+' s':''} ${esc(a.draft.ratio||'')} ${esc(a.draft.resolution?.toUpperCase()||'')}</small>
@@ -1314,6 +1314,18 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     }
     const generating=j=>j.status==='pending'||j.status==='sending';
     const elapsed=s=>s<60?s+' s':Math.floor(s/60)+' min '+String(s%60).padStart(2,'0')+' s';
+    function waitingCount(job){
+      return job.category==='image'&&generating(job)&&Number.isSafeInteger(job.draft.count)?job.draft.count:1;
+    }
+    function waitingBatch(job){
+      // Une seule requête fournisseur, une case par résultat attendu.
+      const count=waitingCount(job);
+      return Array.from({length:count},(_,i)=>`<article class="mu-card" data-waiting-image>
+        ${waitingCard(job)}
+        <b>Image ${i+1} sur ${count}</b>
+        <small>${esc(job.name||job.model)} · ${esc(job.draft.resolution?.toUpperCase()||'')}</small>
+      </article>`).join('');
+    }
     function waitingCard(j){
       const cover=asset(j.draft.portrait||j.draft.room||j.draft.images?.[0]);
       return `<div class="mu-status mu-flow" data-progress="${j.id}">
@@ -1357,6 +1369,13 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         try{
           const update=await mac('Poll',j.id);
           if(!active()||!jobs.includes(j))return;
+          // Après rechargement, Poll ne renvoie que le premier fichier du lot.
+          if(waitingCount(j)>1&&update.status==='done'){
+            const state=await mac('State');
+            if(!active()||!jobs.includes(j))return;
+            const known=new Set(jobs.map(job=>job.id));
+            jobs.push(...state.jobs.filter(job=>job.category==='image'&&job.status==='done'&&!known.has(job.id)));
+          }
           Object.assign(j,update,{interrupted:false});
           if(!generating(j)){
             find('.mu-gallery').innerHTML=gallery();previews();
@@ -1378,6 +1397,9 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           const j=await mac(op,key,body);
           const {extras=[],...first}=j;
           jobs=jobs.flatMap(a=>a.id===key?[first,...extras]:[a]);
+          if(first.category==='image'&&first.status==='done'&&body.count>1+extras.length){
+            toast('ArgoLink a renvoyé '+(1+extras.length)+' image(s) sur '+body.count+'. Vérifie ton historique avant de relancer.');
+          }
           schedule(500);
         }catch(e){if(active())await load();throw e;}
       });
