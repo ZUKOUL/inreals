@@ -951,4 +951,3 @@
 .ws-app[data-mini=create]{--app-tint:#22b97a}
 .ws-app[data-mini=avatars]{--app-tint:#ac73ff}
 .ws-app[data-mini] .ac-local button[aria-pressed=true] .ws-icon{color:var(--app-tint)}
-[data-theme=dark] .ws-app[data-mini] .ac-side:has(.ac-local:not([hidden])){background:radial-gradient(ellipse 130% 58% at 108% 43%,color-mix(in srgb,var(--app-tint) 14%,transparent),transparent),#101013}
