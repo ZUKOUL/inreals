@@ -747,7 +747,8 @@ window.shopwayCreator = function ({
           )
           .join('')}</details>`
       : '';
-    return '<div class="st-head"><h1>Content Studio</h1>'+(library.mode==='captures'?'':tabs())+'</div>'+library.header()+(library.mode==='create'?creation.page():library.mode==='captures'?inbox.page():library.mode==='board'?board.page():['ideas','shoot'].includes(library.mode)?editorial.page():result?output()+history:library.mode!=='new'?library.content():
+    if(library.mode==='create')return creation.page();
+    return '<div class="st-head"><h1>Content Studio</h1>'+(library.mode==='captures'?'':tabs())+'</div>'+library.header()+(library.mode==='captures'?inbox.page():library.mode==='board'?board.page():['ideas','shoot'].includes(library.mode)?editorial.page():result?output()+history:library.mode!=='new'?library.content():
       studioForm(current,refs)+'<div class="st-archive"><details><summary>Historique · '+runs.length+'</summary>'+history+'</details>'+ledger+'</div>');
   }
 
@@ -756,7 +757,7 @@ window.shopwayCreator = function ({
     refresh:async()=>{data=await api('state');if(app.page==='today'&&!document.querySelector('.cr-form,[data-draft]'))draw();},
     goTasks:(day,ids)=>{desk.showDay(day,selected,ids);navigate('today');}
   });
-  const creation=window.shopwayCreation({library,profile,icon,esc,toast});
+  const creation=window.shopwayCreation({library,icon,esc,toast});
   const tracking=window.shopwayTracking({onBoard:ids=>board.fromTracking(ids),library,api,esc,icon,app,toast,showModal,closeModal,tabs,draw,
     state:()=>data, avatar:()=>selected,refresh:()=>render(app.routeToken,true),
     calendar:month=>{desk.showContent(month);navigate('today');},
@@ -782,7 +783,7 @@ window.shopwayCreator = function ({
     onBoard:async(who,id)=>{if(selected!==who)choose(who);await board.fromCapture(id);},
     openIdea:(who,id)=>{if(selected!==who)choose(who);editorial.openTask({planKey:'idea/'+id,evidence:id});draw();}
   });
-  const personal=window.shopwayAccount.create({api,state:()=>data,esc,icon,app,action,choose,navigate,draw,library,board,modal,field,toast,searchMenu});
+  const personal=window.shopwayAccount.create({tabs,api,state:()=>data,esc,icon,app,action,choose,navigate,draw,library,board,modal,field,toast,searchMenu});
   const pages = { home:personal.home,account:personal.account,tracking:tracking.page, today:desk.today, overview:desk.overview, avatars, references, studio, growth };
   const stop = () => clearTimeout(timer);
   function draw() {

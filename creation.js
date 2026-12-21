@@ -1,11 +1,13 @@
 'use strict';
-window.shopwayCreation=function({library,profile,icon,esc,toast}){
+window.shopwayCreation=function({library,icon,esc,toast}){
   const tools={
     video:['Vidéo','video'], images:['Image','media'], room:['Décor','world'],
     portrait:['Personnage','users'], voice:['Audio','audio'], plugins:['Plugins','link']
   };
   const labels={portrait:'Personnage',room:'Décor',voice:'Voix',images:'Images'};
   const paths={
+    heart:'M12 21 3 12C-2 5 7 0 12 6C17 0 26 5 21 12Z',
+    cross:'M5 5l14 14M19 5 5 19',
     video:'M3 8a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z M16 10l5-3v10l-5-3',
     audio:'M3 10v4m4-8v12m5-15v18m5-14v10m4-8v6',
     world:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18',
@@ -24,10 +26,10 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
     stop();
     const root=document.querySelector('.mu');
     if(!root)return;
-    const who=profile().id,name=who==='self'?'Moi':profile().name;
+    const who='self';
     const find=q=>root.querySelector(q);
     const dialog=find('dialog'),shell=find('.mu-shell');
-    const active=()=>root.isConnected&&profile()?.id===who;
+    const active=()=>root.isConnected;
     let tool='video',d=empty(),assets=[],jobs=[],scenes=[],connected=false,ready=false,loading=true,error='',busy=false;
     let search='',filter='all',timer,saveTimer,dirty=false,openOutput=false;
     const urls=new Map(),fetching=new Map(),movies=new Map();
@@ -98,7 +100,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         if(!urls.has(id))urls.set(id,URL.createObjectURL(blob));
       }
       node.src=urls.get(id);
-      const dl=node.parentElement.querySelector('[download]');
+      const dl=node.closest('.mu-card')?.querySelector('[download]');
       if(dl)dl.href=node.src;
     }
     const observer=new IntersectionObserver(entries=>{
@@ -500,7 +502,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         <small>MP3 ou WAV · 15 Mo max. Au micro, parle 3 à 12 s au calme.</small>
         <span role="status"></span><audio controls hidden></audio><button type="button" data-unlink>Retirer la voix</button>
       </fieldset>`:''}
-      <small>Enregistré pour ${esc(name)} · Disponible avec @ dans la scène</small>
+      <small>Bibliothèque commune · Disponible avec @ dans la scène</small>
       <p role="alert"></p><div><button type="button" data-cancel>Annuler</button><button class="mu-primary">${a?'Enregistrer':range?'Créer et insérer':'Créer'}</button></div></form>`;
       const form=dialog.querySelector('form');
       const voice=kind==='portrait'?voiceEditor(form,a):null;
@@ -752,7 +754,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
     function reference(){
       const voice=tool==='voice';
       const copy={portrait:'Crée un personnage avec une photo de face et sa voix. Utilise @ pour le retrouver dans ta scène.',room:'Enregistre une photo de ta chambre pour retrouver les mêmes meubles et la même lumière.',voice:'Choisis une voix autorisée, claire et sans musique. Muse s’en inspire sans garantir un timbre identique. Une image est nécessaire.',images:'Ajoute des références pour les vêtements, les accessoires ou le style du plan.'};
-      return `<div class="mu-info"><i>${sym(tools[tool][1])}</i><h2>${labels[tool]} · ${esc(name)}</h2><p>${copy[tool]}</p>
+      return `<div class="mu-info"><i>${sym(tools[tool][1])}</i><h2>${labels[tool]}</h2><p>${copy[tool]}</p>
       ${['images','voice'].includes(tool)?`<button class="mu-generate" data-mu="models">${sym('spark')} Générer ${voice?'un audio':'une image'}</button>`:''}
       ${kinds[tool]?`<button data-create-ref="${tool}" class="mu-generate" ${!ready?'disabled':''}>${sym('plus')} Créer ${single[tool]}</button>`:''}
       <label class="mu-drop">${sym('upload')}${busy?'Import…':'Importer sur le Mac'}<small>${voice?'MP3 ou WAV · 15 Mo':'JPEG ou PNG · 20 Mo'}</small>
@@ -821,25 +823,103 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
       if(selected)inspect(selected.id);
     }
 
+    let visible=[];
+    function viewer(id){
+      const panel=document.createElement('dialog');
+      panel.className='mu-viewer';
+      panel.setAttribute('aria-label','Aperçu de la création');
+      root.append(panel);
+      const items=visible.slice();
+      let index=items.findIndex(j=>j.id===id),saving=false;
+      function display(i){
+        if(saving||!items[i])return;
+        index=i;
+        const j=items[i],draft=j.draft;
+        const refs=[draft.portrait,draft.room,...(draft.images||[])].map(asset).filter(Boolean);
+        const prompt=[draft.scene,draft.script].filter(Boolean).join('\n\n');
+        panel.innerHTML=`<div class="mu-stage">${result(j)}
+          <button data-prev aria-label="Précédente" ${i?'':'disabled'}>${sym('chevron-right')}</button>
+          <button data-next aria-label="Suivante" ${items[i+1]?'':'disabled'}>${sym('chevron-right')}</button></div>
+          <aside><div class="mu-actions">
+          <button data-trash aria-label="Supprimer">${sym('trash')}</button>
+          <button data-fav aria-label="Favori" aria-pressed="${!!j.favorite}">${sym('heart')}</button>
+          <a download="Shopway-${j.id}.${suffix(j)}" aria-label="Télécharger">${sym('download')} ${suffix(j).toUpperCase()}</a>
+          <button data-exit aria-label="Fermer">${sym('cross')}</button></div>
+          <div class="mu-details">
+          <div data-confirm hidden>Supprimer cette création du Mac ?
+          <button data-cancel>Annuler</button><button data-erase>Supprimer</button></div>
+          <div role="status"></div>
+          <section><header>Prompt <button data-copy>Copier</button></header><p>${esc(prompt)}</p></section>
+          ${refs.length?`<section><header>Références</header>${refs.map(a=>`<img data-media="${a.id}" alt="${esc(a.name)}" title="${esc(a.name)}">`).join('')}</section>`:''}
+          <section><header>Détails</header>${[['Modèle',j.name||j.model||'Muse Video 2'],['Format',draft.ratio],['Résolution',draft.resolution],['Durée',draft.duration?draft.duration+' s':''],['Création',new Date(j.at).toLocaleString('fr-FR')]].filter(r=>r[1]).map(([label,value])=>`<div>${label}<b>${esc(value)}</b></div>`).join('')}</section></div>
+          <button data-again>${sym('repeat')} Réutiliser le prompt</button></aside>`;
+        const q=s=>panel.querySelector(s),status=q('[role=status]');
+        const node=q('[data-job]'),download=q('a');
+        media(node).then(()=>{if(node.src)download.href=node.src;}).catch(()=>status.textContent='Aperçu indisponible');
+        node.onerror=()=>status.textContent='Lecture impossible. Essaie le téléchargement.';
+        panel.querySelectorAll('aside img').forEach(n=>media(n).catch(()=>n.hidden=true));
+        q('[data-exit]').onclick=()=>panel.close();
+        q('[data-prev]').onclick=()=>display(i-1);
+        q('[data-next]').onclick=()=>display(i+1);
+        q('[data-copy]').onclick=async e=>{
+          const button=e.currentTarget;
+          try{await navigator.clipboard.writeText(prompt);button.textContent='Copié';}
+          catch{status.textContent='Copie indisponible. Sélectionne le texte du prompt.';}
+        };
+        q('[data-again]').onclick=()=>{panel.close();find('[data-reuse="'+j.id+'"]')?.click();find('.mu-left').scrollIntoView({block:'start'});};
+        q('[data-trash]').onclick=()=>q('[data-confirm]').hidden=false;
+        q('[data-cancel]').onclick=()=>q('[data-confirm]').hidden=true;
+        async function update(remove){
+          if(saving)return;
+          saving=true;
+          try{
+            const response=await mac(remove?'RemoveJob':'Favorite',j.id,remove?{confirmed:true}:{favorite:!j.favorite});
+            if(!active())return;
+            if(remove){
+              jobs=jobs.filter(a=>a.id!==j.id);
+              panel.close();
+              URL.revokeObjectURL(urls.get(j.id));urls.delete(j.id);movies.delete(j.id);
+            }else{
+              j.favorite=response.favorite;
+              q('[data-fav]').setAttribute('aria-pressed',String(j.favorite));
+            }
+            find('.mu-gallery').innerHTML=gallery();previews();
+          }catch(e){status.textContent=e.message;}
+          finally{saving=false;}
+        }
+        q('[data-fav]').onclick=()=>update(false);
+        q('[data-erase]').onclick=()=>update(true);
+      }
+      panel.onclick=e=>e.stopPropagation();
+      panel.onkeydown=e=>{
+        if(e.target.matches('video,audio'))return;
+        if(e.key==='ArrowRight')display(index+1);
+        if(e.key==='ArrowLeft')display(index-1);
+      };
+      panel.onclose=()=>panel.remove();
+      display(index);
+      panel.showModal();
+    }
     function gallery(){
       const refs=!!labels[tool];
-      const list=(refs?assets.filter(a=>a.kind===tool):jobs.filter(j=>filter==='all'||j.status===filter||filter==='pending'&&generating(j)))
+      const list=(refs?assets.filter(a=>a.kind===tool):jobs.filter(j=>filter==='all'||filter==='favorites'&&j.favorite||j.status===filter||filter==='pending'&&generating(j)))
         .filter(a=>[a.name,a.model,a.draft?.scene,a.draft?.script].join(' ').toLowerCase().includes(search.toLowerCase()));
+      visible=refs?[]:list.filter(a=>a.status==='done'&&a.category!=='chat');
       const status={pending:'En cours',sending:'Envoi à vérifier',unknown:'Vérifie la console ArgoLink avant de relancer',failed:'Échec',expired:'Expirée',done:'Terminée'};
       if(!list.length)return `<div class="mu-empty"><div><i></i><i>${sym(refs?tools[tool][1]:'play')}</i><i></i></div>
         <b>${search||filter!=='all'?'Aucun résultat':refs?'Aucune référence':'Ta galerie'}</b>
-        <p>${refs?'Importe un fichier pour commencer.':who==='self'?'Tes créations apparaîtront ici.':'Les créations de '+esc(name)+' apparaîtront ici.'}</p>
+        <p>${refs?'Importe un fichier pour commencer.':'Tes créations apparaîtront ici.'}</p>
         ${!refs&&!search&&filter==='all'?`<button data-tool="portrait">${sym('plus')} Choisir un personnage</button>`:''}</div>`;
       return `<div class="mu-grid">${list.map(a=>refs?`<article class="mu-card" data-chosen="${selected(a)}">
           ${a.kind==='voice'?`<audio controls data-media="${a.id}"></audio>`:`<button data-select="${a.id}">${thumb(a)}</button>`}
           <b>${esc(a.name)}</b>${kinds[a.kind]?`<small>${esc(fullTag(a))}${a.voiceId?' · '+esc(asset(a.voiceId)?.name||''):''}</small>`:''}<div><button data-select="${a.id}">${selected(a)?sym('check')+' Retirer':'Utiliser'}</button>${kinds[a.kind]?`<button data-edit-ref="${a.id}" aria-label="Modifier ${esc(a.name)}">${sym('pencil')}</button>`:''}<button data-delete="${a.id}" title="Supprimer du Mac">${sym('trash')}</button></div>
         </article>`:`<article class="mu-card">
-          ${a.status==='done'?result(a):generating(a)?waitingCard(a):`<div class="mu-status">${sym('video')}${status[a.status]}</div>`}
+          ${a.status==='done'&&a.category==='image'?`<button class="mu-open" data-view="${a.id}" aria-label="Agrandir l’image">${result(a)}${a.favorite?sym('heart'):''}</button>`:a.status==='done'?result(a):generating(a)?waitingCard(a):`<div class="mu-status">${sym('video')}${status[a.status]}</div>`}
           <b>${esc(a.draft.scene||a.draft.script)}</b>
           <small>${esc(a.name||'Muse Video 2')} · ${new Date(a.at).toLocaleDateString('fr-FR')}${a.draft.duration?' · '+a.draft.duration+' s':''} ${esc(a.draft.ratio||'')} ${esc(a.draft.resolution?.toUpperCase()||'')}</small>
           ${a.status==='done'&&['image/jpeg','image/png'].includes(a.mime)?`<div><button data-attach="portrait" data-id="${a.id}">+ Personnage</button><button data-attach="room" data-id="${a.id}">+ Décor</button></div>`:''}
           ${a.completedAt?`<small>Généré en ${elapsed(Math.round((a.completedAt-a.at)/1000))}</small>`:''}
-          <div><button data-reuse="${a.id}">${sym('repeat')} Reprendre</button>${a.status==='done'&&a.category==='video'?`<button data-clean="${a.id}">Nettoyer</button>`:''}${a.status==='done'&&a.category!=='chat'?`<a download="Shopway-${a.id}.${suffix(a)}" title="Télécharger">${sym('download')}</a>`:''}</div>
+          <div>${a.status==='done'&&['video','audio'].includes(a.category)?`<button data-view="${a.id}" aria-label="Agrandir">${sym('expand')}</button>`:''}<button data-reuse="${a.id}">${sym('repeat')} Reprendre</button>${a.status==='done'&&a.category==='video'?`<button data-clean="${a.id}">Nettoyer</button>`:''}${a.status==='done'&&a.category!=='chat'?`<a download="Shopway-${a.id}.${suffix(a)}" title="Télécharger">${sym('download')}</a>`:''}</div>
         </article>`).join('')}</div>`;
     }
     function render(){
@@ -852,7 +932,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         <div class="mu-right">
           <div class="mu-toolbar">${pick()}
           <button data-mu="models" class="mu-library">${sym('grid')}Modèles</button>
-          ${refs?'':`<select aria-label="Filtrer les créations" data-filter><option value="all">Toutes</option><option value="pending">En cours</option><option value="done">Terminées</option><option value="failed">Échecs</option></select>`}
+          ${refs?'':`<select aria-label="Filtrer les créations" data-filter><option value="all">Toutes</option><option value="favorites">Favoris</option><option value="pending">En cours</option><option value="done">Terminées</option><option value="failed">Échecs</option></select>`}
           <label>${sym('search')}<input type="search" aria-label="Rechercher dans la galerie" placeholder="Rechercher" value="${esc(search)}"></label></div>
           <div class="mu-notice" role="status">${sym('help')}<span>${loading?'Connexion au Mac…':error?esc(error):connected?'ArgoLink connecté · Fichiers sur ce Mac':'Connecte ta clé ArgoLink sur le Mac.'}</span>
           <button data-mu="${error?'retry':'plugins'}">${error?'Réessayer':connected?'Gérer':'Connecter'}</button></div>
@@ -1104,6 +1184,7 @@ window.shopwayCreation=function({library,profile,icon,esc,toast}){
         assets=assets.filter(x=>x!==a);
         if(urls.has(remove)){URL.revokeObjectURL(urls.get(remove));urls.delete(remove);}
       });
+      if(b.dataset.view)return viewer(b.dataset.view);
       if(reuse){
         const job=jobs.find(j=>j.id===reuse);
         if(job.model&&job.model!=='muse-video-2')return picker(job.category,false,job);

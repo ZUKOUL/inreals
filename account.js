@@ -195,6 +195,7 @@ window.shopwayAccount = (() => {
     field.focus();
   }
   function create({
+    tabs,
     api,
     state,
     esc,
@@ -249,6 +250,8 @@ window.shopwayAccount = (() => {
       return `<div class="ac-page ac-profile">
        <h1>Mon compte</h1>
        <section><label class="ac-change" title="Changer de photo"><span class="ac-photo" data-ac-photo></span><input type="file" aria-label="Changer ma photo" accept="image/png,image/webp,image/jpeg" data-photo="self"></label><div><h2>${esc(a.name)}</h2><p>${esc(me())}</p></div><button data-ac-edit>Modifier</button></section>
+       <h2>Sélectionner un avatar</h2>
+       ${tabs()}
        <h2>Mon espace personnel</h2>
        <section><div><b>${esc(a.niche)}</b><p>${esc(a.tone)}</p></div><button data-ac-personal>Mon profil éditorial</button></section>
        <div class="ac-line"><h2>Avatars IA</h2><button data-cr="new-avatar">${icon('plus')} Ajouter</button></div>
