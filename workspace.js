@@ -70,12 +70,22 @@
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : fallback;
   };
-  const money = (value, currency = 'EUR') => new Intl.NumberFormat('fr-FR', {
-    style: 'currency', currency: currency || 'EUR', maximumFractionDigits: 2
-  }).format(num(value));
-  const compactMoney = (value, currency = 'EUR') => new Intl.NumberFormat('fr-FR', {
-    style: 'currency', currency: currency || 'EUR', notation: 'compact', maximumFractionDigits: 1
-  }).format(num(value));
+  // ECB eurofxref-daily.xml, 2026-12-21. Display only, keep provider amounts intact.
+  const usdPerEuro = 1.0707;
+  const fromUSD = value => Number(value) / usdPerEuro;
+  window.shopwayEuro = (value, digits = 5) => {
+    const euros = fromUSD(value);
+    const precision = euros && Math.abs(euros) < 0.0001 ? 8 : digits;
+    return euros.toLocaleString('fr-FR', {maximumFractionDigits:precision}) + ' €';
+  };
+  const displayMoney = (value, currency, options) => {
+    const usd = String(currency).toUpperCase() === 'USD';
+    return new Intl.NumberFormat('fr-FR', {
+      style:'currency', currency:usd?'EUR':currency||'EUR', ...options
+    }).format(usd?fromUSD(num(value)):num(value));
+  };
+  const money = (value, currency = 'EUR') => displayMoney(value,currency,{maximumFractionDigits:2});
+  const compactMoney = (value, currency = 'EUR') => displayMoney(value,currency,{notation:'compact',maximumFractionDigits:1});
   const integer = (value) => new Intl.NumberFormat('fr-FR').format(num(value));
   const percent = (value) => `${num(value).toLocaleString('fr-FR', { maximumFractionDigits: 1 })}%`;
   const dateText = (value, options = { day: '2-digit', month: 'short', year: 'numeric' }) => {
@@ -524,8 +534,7 @@
 
   function compactFinancial(value, currency = 'EUR') {
     const amount = num(value);
-    if (amount >= 1_000_000) return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(amount);
-    if (amount >= 1_000) return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(amount);
+    if (amount >= 1_000) return compactMoney(amount,currency);
     return money(amount, currency);
   }
 
@@ -621,12 +630,7 @@
   }
 
   function axisMoney(value, currency = 'EUR') {
-    return new Intl.NumberFormat('fr-FR', {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }).format(Math.max(0, Math.round(num(value))));
+    return displayMoney(Math.max(0,num(value)),currency,{minimumFractionDigits:0,maximumFractionDigits:0});
   }
 
   function usageBarChart(series, currency = 'EUR') {

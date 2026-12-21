@@ -17,7 +17,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
   };
   const sym=k=>paths[k]?`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`:icon(k);
   const mark=`<svg class="mu-meta" viewBox="0 0 44 30" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="4.6" d="M22 14C17 6 14 3 10 4 3 5-2 26 7 26 14 27 19 10 28 5 36-1 46 25 36 26 30 27 26 20 22 14Z"/></svg>`;
-  const price=d=>(d.duration*.00756).toLocaleString('fr-FR',{maximumFractionDigits:5})+' $';
+  const price=d=>window.shopwayEuro(d.duration*.00756);
   const empty=()=>({portrait:null,voice:null,room:null,images:[],scene:'',script:'',ratio:'9:16',camera:'Face caméra',duration:5,sound:true});
   const page=()=>'<section class="mu" aria-label="Création IA"><div class="mu-shell"></div><dialog class="mu-dialog"></dialog></section>';
   const pendingWrites=new Map();
@@ -130,7 +130,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       <div class="mu-picker" id="mu-tools" hidden><header><b>Outils</b><button data-mu="close-tools" aria-label="Fermer les outils">${sym('close')}</button></header><div>${Object.keys(tools).map(toolBtn).join('')}</div></div></div>`;
     const categories={video:'Vidéo',image:'Image',audio:'Audio',chat:'Texte'};
     let models=[],current=null,category='video',other={prompt:'',ratio:'9:16',duration:5};
-    const amount=n=>n.toLocaleString('fr-FR',{maximumFractionDigits:8})+' $';
+    const amount=n=>window.shopwayEuro(n);
     function quote(m){
       if(m.rate==null)return 'Tarif variable · '+amount(m.input||0)+' en entrée et '+amount(m.output||0)+' en sortie par million de jetons';
       if(m.category==='audio')return amount(m.rate)+' par seconde de son produite';
@@ -303,7 +303,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       ${m.ratios.length?`<div class="mu-options"><label>Format · ${esc(m.resolution)}<select data-field="format">${options(m.ratios,other.ratio)}</select></label>
         ${m.min?`<label>Secondes<select data-field="seconds">${options(choices(m),other.duration)}</select></label>`:''}</div>`:''}
       ${m.rate==null||m.category==='audio'?`<small class="mu-caption">${quote(m)} · <a target="_blank" rel="noreferrer" href="https://argolink.io/fr/models/${esc(m.id)}">Voir le tarif ↗</a></small>`:''}
-      <footer><button type="button" class="mu-primary" data-mu="other" title="Génération payante sur ArgoLink · ${quote(m)}" ${busy?'disabled':''}>${sym('play')}${busy?'Génération…':'Générer'+(m.rate!=null&&m.category!=='audio'?' · '+quote(m):' · payant')}</button></footer>`;
+      <footer><button type="button" class="mu-primary" data-mu="other" title="Estimation en euros · BCE du 21/12/2026 · Génération payante sur ArgoLink · ${quote(m)}" ${busy?'disabled':''}>${sym('play')}${busy?'Génération…':'Générer'+(m.rate!=null&&m.category!=='audio'?' · '+quote(m):' · payant')}</button></footer>`;
     }
     function generateOther(){
       if(!connected)return show('plugins');
@@ -353,7 +353,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       <button class="mu-row" data-mu="output" aria-expanded="${openOutput}"><i>${sym('sliders')}</i><span><small>Sortie</small>${d.ratio} &nbsp;|&nbsp; 720p &nbsp;|&nbsp; ${d.duration} s</span>${sym(openOutput?'chevron-down':'chevron-right')}</button>
       ${openOutput?`<div class="mu-options"><label>Format<select data-field="ratio">${options(['9:16','16:9','1:1','4:3','3:4','21:9'],d.ratio)}</select></label><label>Durée en secondes<select data-field="duration">${options(Array.from({length:27},(_,i)=>i+4),d.duration)}</select></label></div>`:''}
       <footer><div class="mu-step"><button data-mu="less" aria-label="Retirer une seconde" ${d.duration===4?'disabled':''}>−</button>${d.duration} s<button data-mu="more" aria-label="Ajouter une seconde" ${d.duration===30?'disabled':''}>+</button></div>
-      <button type="button" class="mu-primary" data-mu="review" title="Génération payante sur ArgoLink avec le texte et les références sélectionnées" ${busy?'disabled':''}>${sym('play')}${busy?'Envoi…':'Générer · ≈ '+price(d)}</button></footer>`;
+      <button type="button" class="mu-primary" data-mu="review" title="Estimation en euros · BCE du 21/12/2026 · Génération payante sur ArgoLink avec le texte et les références sélectionnées" ${busy?'disabled':''}>${sym('play')}${busy?'Envoi…':'Générer · ≈ '+price(d)}</button></footer>`;
     }
     function plugins(){
       return `<div class="mu-info"><i>${mark}</i><h2>ArgoLink</h2>

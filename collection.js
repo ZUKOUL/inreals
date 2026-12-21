@@ -409,7 +409,7 @@ window.shopwayCollection=function({api,report,esc,icon,showModal,closeModal,stat
             const script=node.querySelectorAll('[data-version] p')[Number(variant.value)].textContent;
             if(script.length>850){toast('Raccourcis la version à 850 caractères pour le rendu.');return;}
             const payload={script,scene:scene.value,index:Number(variant.value),approved:true,facecam:r.format==='Face caméra',job:d.job};
-            if(!payload.scene||!confirm('Envoyer le texte à ElevenLabs et la photo avec la voix à Kling via fal ? Opération payante, environ 1,69 $ pour 30 s de vidéo hors voix.'))return;
+            if(!payload.scene||!confirm('Envoyer le texte à ElevenLabs et la photo avec la voix à Kling via fal ? Opération payante, environ '+window.shopwayEuro(1.69,2)+' pour 30 s de vidéo hors voix.'))return;
             button.disabled=true;
             const output=area.querySelector('output');
             try{

@@ -17,6 +17,12 @@ window.shopwayTracking = function ({
   studio,
   app,
 }) {
+  function productPrice({price,currency}){
+    const raw=String(price??'').trim();
+    if(/^usd$/i.test(String(currency).trim()) && /^\d+(?:[.,]\d+)?$/.test(raw))
+      return '≈ '+window.shopwayEuro(raw.replace(',','.'),2);
+    return [price,currency].filter(v=>v!=null&&v!=='').join(' ');
+  }
   const $ = (s) => document.querySelector(s);
   const byAvatar = new Map();
   const me = () => state().avatars.find((a) => a.id === avatar());
@@ -487,7 +493,7 @@ window.shopwayTracking = function ({
         .map((x) => {
           const price =
             x.products?.length === 1
-              ? [x.products[0].price, x.products[0].currency].filter(Boolean).join(' ')
+              ? productPrice(x.products[0])
               : '';
           const subline = [
             brandName(x.competitor) || 'Sans compte',
@@ -509,7 +515,7 @@ window.shopwayTracking = function ({
       <section><div class="tr-line">${external(p.url, new URL(p.url).hostname)}${btn('scan', icon('repeat') + (p.observed ? 'Actualiser' : 'Lire la page'), p.url, 'tr-btn', 'data-account="' + esc(p.competitor || '') + '"')}</div>
       ${p.observed ? `<small>${esc(p.origin)} · ${stamp(p.observed)}</small>` : ''}
       <div class="tr-site">${pic(p.thumb)}<div><h2>${esc(p.headline || p.title)}</h2><p>${esc(p.description || '')}</p>${/^#[a-f0-9]{6}$/i.test(p.color) ? `<small><i style="background:${p.color}"></i>${p.color}</small>` : ''}</div></div>
-      <h3>Produits et offres</h3>${p.products?.map((x) => row((external(x.url, x.name) || esc(x.name)) + '<b>' + esc([x.price, x.currency].join(' ')) + '</b>')).join('') || '<p>Aucun produit structuré relevé.</p>'}
+      <h3>Produits et offres</h3>${p.products?.map((x) => row((external(x.url, x.name) || esc(x.name)) + '<b>' + esc(productPrice(x)) + '</b>')).join('') || '<p>Aucun produit structuré relevé.</p>'}
       ${p.links?.length ? '<h3>Pages repérées</h3>' + p.links.map((x) => row(external(x.url, x.label || new URL(x.url).pathname) + btn('scan', 'Suivre', x.url, 'tr-link', 'data-account="' + esc(p.competitor) + '"'))).join('') : ''}
       ${associated.length ? '<h3>Contenus liés</h3>' + associated.map((x) => btn('edit', media(x) + '<span>' + esc(x.title) + '</span>' + names[x.kind], x.id, 'tr-result')).join('') : ''}
       </section></div>`;
@@ -557,7 +563,7 @@ window.shopwayTracking = function ({
       const prior = pages.find(
         (q) => q.competitor === p.competitor && p.url === q.url && q.observed < p.observed
       );
-      const products = (x) => x?.products?.map((v) => [v.name, v.price, v.currency].join(' ')).join(', ');
+      const products = (x) => x?.products?.map((v) => [v.name, productPrice(v)].join(' ')).join(', ');
       push(
         p.observed,
         p.title || p.url,

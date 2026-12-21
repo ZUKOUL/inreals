@@ -146,10 +146,10 @@
 }
 .ws-app .ws-content .mu button.mu-primary[data-mu]:disabled{box-shadow:none}
 .ws-app .ws-content .mu button.mu-primary[data-mu]:enabled:is(:hover,:active){
- background:linear-gradient(#5445b2,#3a2d94 65%,#30247d);color:white;border-color:#8274dc;
+ background:linear-gradient(#9e78f3 70%,#9670eb) padding-box,linear-gradient(155deg,#ccb7ff,#ac8afa 46%,#9167e9) border-box;color:white;
  box-shadow:inset 0 1px 1px #ffffff24;filter:none
 }
-.ws-app .ws-content .mu button.mu-primary[data-mu]:enabled:active{filter:brightness(.78)}
+.ws-app .ws-content .mu button.mu-primary[data-mu]:enabled:active{filter:brightness(.96)}
 .ws-app .mu dialog.mu-dialog{
  --sheet:#fff;--well:#f6f6f6;--rim:#dedede;--hint:#646464;
  width:480px;max-width:calc(100vw - 24px);max-height:92dvh;padding:clamp(15px,4vw,21px);
@@ -445,7 +445,8 @@
 .ws-app .lib-grid input[type=checkbox],.ws-app .st-form progress{accent-color:var(--ui-key)}
 .ws-app .st-form .st-meta:not(:empty){border-left-color:var(--ui-key)}
 .ws-app .mu .mu-shot [data-pick][aria-pressed=true]{color:#fff}
-.ws-app .lib-pair,.ws-app .mu-left footer:has(.mu-step){
+.ws-app .mu-left footer:has(.mu-step){gap:5px;padding:6px 0}
+.ws-app .lib-pair{
  --pair-fill:color-mix(in srgb,var(--ui-key) 16%,var(--ui-panel));
  --pair-edge:color-mix(in srgb,var(--ui-key) 28%,var(--ui-panel));
  display:flex;align-items:center;gap:5px;padding:6px;border-radius:20px;
@@ -459,7 +460,6 @@
 }
 .ws-app .lib .lib-pair select,.ws-app .ws-content .lib .lib-pair button.lib-primary{height:40px;border-radius:14px;max-width:100%}
 .ws-app .lib .lib-pair select{padding-inline:12px 30px}
-.ws-app .ws-content .mu-left footer:has(.mu-step) button.mu-primary{border-radius:14px}
 @container library (max-width:385px){
  .ws-app .lib .lib-pair{width:100%}
  .ws-app .lib .lib-pair>*{flex:1 0 auto}
