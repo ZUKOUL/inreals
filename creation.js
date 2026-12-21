@@ -94,6 +94,20 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       if(active())movies.set(id,blob);
       return blob;
     }
+    function bindVideoPreview(video){
+      const area=video.closest('.mu-open');
+      function play(){
+        if(!active()||!video.isConnected||dialog.open)return;
+        video.muted=true;
+        video.loop=true;
+        // Une sortie rapide peut interrompre play() avant le décodage.
+        video.play().catch(()=>{});
+      }
+      area.onpointerenter=e=>{if(e.pointerType!=='touch')play();};
+      area.onpointerleave=area.onpointercancel=()=>video.pause();
+      // Le curseur peut déjà être là quand le fichier arrive du Mac.
+      if(matchMedia('(hover: hover)').matches&&area.matches(':hover'))play();
+    }
     async function media(node){
       const id=node.dataset.media;
       if(!urls.has(id)){
@@ -113,6 +127,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         if(tag&&!tag.textContent.trim())tag.append(node.naturalWidth+'×'+node.naturalHeight);
       };
       node.src=urls.get(id);
+      if(node.matches(".mu-shot .mu-open video"))bindVideoPreview(node);
       const dl=node.closest('.mu-card')?.querySelector('[download]');
       if(dl)dl.href=node.src;
     }
