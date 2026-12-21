@@ -23,7 +23,7 @@
     ["relatable", "Relatable", "Identification"],
     ["facetime", "FaceTime", "Confiance", "chanel"],
     ["inspiration", "Inspiration", "Identification", "chanel"],
-    ["proof", "Preuve", "Confiance"],
+    ["proof", "Preuve", "Expertise"],
     ["backstage", "Coulisses", "Confiance", "lio"],
     ["objections", "Objections", "Confiance", "chanel"],
     ["conversion", "Conversion", "Conversion"],

@@ -1,5 +1,5 @@
 'use strict';
-window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw,toast,goTasks}){
+window.shopwayCollection=function({api,report,esc,icon,showModal,closeModal,state,avatar,refresh,draw,toast,goTasks}){
   const url=new URL(location.href);
   if(url.searchParams.get('page')==='studio' && ['captures','ideas','board','new','library','shoot','scenes'].includes(url.searchParams.get('tab'))){
     sessionStorage.setItem('shopway-editorial-tab',url.searchParams.get('tab'));
@@ -8,7 +8,191 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
   const savedTab=sessionStorage.getItem('shopway-editorial-tab');
   let working='',mode=['captures','ideas','shoot','board','library','scenes'].includes(savedTab)?savedTab:'new',focus='',busy=false,network='',progress='',term='',matches=null,sort='date',kind='',length='',theme='',selected=new Set();
   const el=s=>document.querySelector(s);
-  const items=()=>state().sources.filter(s=>s.avatar===avatar()).map(s=>({...s,...state().collection.find(p=>p.source===s.id)}));
+  // Objectives describe the intended effect on the viewer, independently of the visual format.
+  const steps = [
+    ['Acquisition', 'Attirer', 'Tap-in, tendances', 'Capter l’attention de nouvelles personnes.', 'reach'],
+    ['Fidélisation', 'Fidéliser', 'Séries, build in public', 'Donner envie de revenir pour la suite.', 'series'],
+    ['Identification', 'Créer du lien', 'Récits, quotidien, POV', 'Aider le public à se reconnaître dans une situation.', 'bond'],
+    ['Expertise', 'Prouver', 'Cas clients, résultats', 'Montrer ton savoir-faire avec des exemples vérifiables.', 'proof'],
+    ['Confiance', 'Rassurer', 'Coulisses, transparence', 'Montrer les limites, les échecs et les résultats réels.', 'trust'],
+    ['Conversion', 'Convertir', 'CTA, messages privés', 'Inviter à répondre, réserver ou acheter.', 'convert'],
+  ];
+  const byGoal = new Map(steps.map(step=>[step[0],step]));
+  const legacyGoals = {Découverte:'Acquisition', Proximité:'Identification', Preuve:'Expertise'};
+  let funnel = url.searchParams.get('view')==='tunnel' || sessionStorage.getItem('shopway-collection-layout')==='tunnel';
+  let activeGoal='all', moving=false, drag=null;
+  const norm = value => value?.replace(/^https:\/\/(?:m|www)\./i,'https://').split(/[?#]/)[0].replace(/\/$/,'');
+  function collectionData(){
+    const data=state(), who=avatar(), captures=data.captures;
+    const owners=new Map(captures.presets.map(p=>[p.code,p.avatar]));
+    const targets=new Map();
+    for(const card of captures.cards){
+      const entry=card.entries.find(e=>{
+        const profile=owners.get(e.preset);
+        return profile===who || (profile==='both' && ['lio','chanel'].includes(who));
+      });
+      if(!entry)continue;
+      const goal=legacyGoals[entry.goal]||entry.goal;
+      const ref={stamp:entry.stamp,goal:byGoal.has(goal)?goal:'',title:card.title||card.author||card.url, image:card.image};
+      for(const link of [card.url,entry.original])if(!targets.has(norm(link)))targets.set(norm(link),ref);
+    }
+    const available=new Set(targets.values());
+    const boards=new Map(data.board.filter(b=>b.avatar===who&&b.source&&b.thumb).map(b=>[b.source,b.thumb]));
+    const results=new Map(data.collection.map(p=>[p.source,p]));
+    const videos=data.sources.filter(s=>s.avatar===who).map(s=>{
+      const ref=s.url?targets.get(norm(s.url)):undefined;
+      available.delete(ref);
+      return {...s,...results.get(s.id),goal:s.collectionGoal??ref?.goal??'',cover:boards.get(s.id)||ref?.image};
+    });
+    return {videos,available:[...available]};
+  }
+  const items=()=>collectionData().videos;
+  function choices(value){
+    return option('','À trier',value)+steps.map(([goal,name])=>option(goal,name,value)).join('');
+  }
+  const picker=p=>`<label class="fn-picker"><span class="fn-dot fn-${byGoal.get(p.goal)?.[4]||'none'}"></span><select data-classify="${p.id}" aria-label="Objectif de ${esc(p.title)}">${choices(p.goal)}</select>${icon('chevron-down')}</label>`;
+  function toolbar(){
+    return `<div class="fn-tools">
+      <div class="fn-toggle" role="group" aria-label="Disposition">
+       <button type="button" data-lib="grid" aria-pressed="${!funnel}">${icon('grid')}Grille</button>
+       <button type="button" data-lib="tunnel" aria-pressed="${funnel}"><svg class="ws-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2 4h16M4 8h12m-10 4h8m-6 4h4"/></svg>Tunnel</button>
+      </div>
+      <button type="button" class="lib-primary" data-lib="import">${icon('plus')}Importer</button>
+    </div>`;
+  }
+  function stageButtons(rows){
+    const count=goal=>rows.filter(v=>v.goal===goal).length;
+    return steps.map(([goal,name,formats,,art],i)=>{
+      const n=count(goal);
+      if(avatar()==='lio'&&art==='reach') formats='Tap-in, clips, wow';
+      if(avatar()==='chanel'&&art==='trust') formats='FaceTime, objections';
+      if(avatar()==='chanel'&&art==='bond') formats='Lifestyle, inspiration';
+      return `<button type="button" class="fn-level fn-${art}" data-level="${goal}" aria-pressed="${activeGoal===goal}" style="--step:${i}">
+       <span class="fn-copy"><strong>${name}</strong><span>${formats}</span>
+       <small><i>${icon('arrow-up-right')}</i>${n} vidéo${n>1?'s':''}</small></span>
+       <img alt="" draggable="false" src="/public/assets/tunnel/${art}.webp">
+      </button>`;
+    }).join('');
+  }
+  function drawTunnel(videos,available){
+    const side=el('[data-levels]'), info=el('[data-stage-info]');
+    if(!side)return;
+    el('.lib-nav [data-lib=library]').textContent='Collection · '+videos.length;
+    const ref=funnel&&byGoal.get(activeGoal);
+    side.innerHTML=funnel?stageButtons(videos):'';
+    const inbox=videos.filter(p=>!p.goal).length;
+    const currentCount=videos.filter(p=>p.goal===activeGoal).length;
+    info.innerHTML=funnel?`<div class="fn-line">
+      <button type="button" data-level="all" aria-pressed="${activeGoal==='all'}">Toutes <span>${videos.length}</span></button>
+      <button type="button" data-level="" aria-pressed="${activeGoal===''}">À trier <span>${inbox}</span></button>
+      ${available.length?btn('phone','Captures · '+available.length):''}</div>
+      <div class="fn-row"><h2 tabindex="-1">${ref?ref[1]:activeGoal==='all'?'Toutes les vidéos':'À trier'}${ref?`<span>${currentCount}</span>`:''}</h2>
+      ${ref&&currentCount&&videos.length>currentCount?btn('pick-goal',icon('plus')+'Ajouter'):''}</div>
+      <p>${ref?ref[3]:activeGoal===''?'Choisis un objectif pour chaque vidéo.':!videos.length?'Sélectionne un étage pour y importer une vidéo.':matchMedia('(pointer:coarse)').matches?'Choisis un objectif sous chaque miniature.':'Glisse une vidéo sur un étage ou choisis son objectif sous la miniature.'}</p>`:'';
+    const empty=el('[data-empty]');
+    if(!videos.length&&funnel)empty.innerHTML=`<div class="fn-empty">
+      <div class="fn-stack">${icon('play')}</div>
+      <h3>${ref?'Ajouter une vidéo':"Ta première vidéo"}</h3>
+      <p>${ref?ref[2]:'Importe un lien TikTok, Instagram ou YouTube.'}</p>
+      ${btn('import',icon('plus')+'Importer un lien','lib-primary')}
+      ${available.length?btn('phone','Depuis Captures · '+available.length):''}</div>`;
+    else empty.innerHTML='';
+    el('[data-results]').hidden=!videos.length;
+    el('.lib-filters').hidden=funnel&&activeGoal!=='all'&&!currentCount;
+    if(!funnel&&!videos.length)el('.lib-import').open=true;
+  }
+  function chooseLevel(goal){
+    activeGoal=goal; selected.clear();list();
+    const title=el('[data-stage-info] h2');
+    if(title){
+      title.focus({preventScroll:true});
+      if(el('[data-levels]').getBoundingClientRect().bottom<=title.getBoundingClientRect().top)
+        el('[data-stage-info]').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    }
+  }
+  async function assign(ids,goal){
+    if(moving||!ids.length)return false;
+    moving=true;
+    document.querySelectorAll('[data-classify],[data-bulk]').forEach(n=>n.disabled=true);
+    const who=avatar();
+    try{
+      await api('collection',{action:'classify',avatar:who,ids,goal});
+      await refresh(false);
+      if(avatar()===who){
+        ids.forEach(id=>selected.delete(id));
+        toast((byGoal.get(goal)?.[1]||'À trier')+' · '+ids.length+' vidéo'+(ids.length>1?'s':''));
+      }
+      return true;
+    } catch(err){toast(err.message,'error');return false;}
+    finally{moving=false;list();}
+  }
+  function pickForGoal(){
+    const goal=activeGoal, who=avatar();
+    const candidates=items().filter(p=>p.goal!==goal).sort((a,b)=>Number(!!a.goal)-Number(!!b.goal));
+    showModal('Ajouter à « '+byGoal.get(goal)[1]+' »',`<form class="fn-pick">
+      <input type="search" placeholder="Rechercher une vidéo" aria-label="Rechercher une vidéo">
+      <div>${candidates.map(p=>`<label><input type="checkbox" name="video" value="${p.id}">
+        <span>${esc(p.title)}<small>${byGoal.get(p.goal)?.[1]||'À trier'}</small></span></label>`).join('')}
+        <p hidden>Aucune vidéo trouvée.</p></div>
+      <button type="submit" class="ws-button ws-button--primary" disabled>Classer</button></form>`,'Collection');
+    const form=el('.fn-pick'),submit=form.querySelector('button');
+    form.oninput=()=>{
+      const q=form.querySelector('input[type=search]').value.toLowerCase().trim();
+      form.querySelectorAll('label').forEach(l=>l.hidden=!l.textContent.toLowerCase().includes(q));
+      form.querySelector('p').hidden=!!form.querySelector('label:not([hidden])');
+      const n=form.querySelectorAll(':checked').length;
+      submit.disabled=n===0;submit.textContent=n?'Classer · '+n:'Classer';
+    };
+    form.onsubmit=async e=>{
+      e.preventDefault();e.stopPropagation();
+      if(who!==avatar())return closeModal();
+      submit.disabled=true;
+      if(await assign(new FormData(form).getAll('video'),goal)){
+        if(form.isConnected)closeModal();
+      }else submit.disabled=false;
+    };
+  }
+  function bindFunnel(){
+    const lib=el('[data-collection]');
+    if(!lib)return;
+    lib.onchange=e=>{
+      if(e.target.matches('[data-classify]'))assign([e.target.dataset.classify],e.target.value);
+      if(e.target.matches('[data-bulk]'))assign([...selected],e.target.value);
+    };
+    lib.onclick=e=>{
+      const target=e.target.closest('[data-level]');
+      if(target) chooseLevel(target.dataset.level);
+    };
+    function clearDrop(){
+      lib.querySelectorAll('.fn-drop').forEach(n=>n.classList.remove('fn-drop'));
+    }
+    lib.ondragstart=e=>{
+      const card=e.target.closest('[data-drag]');
+      if(!funnel||!card)return;
+      const id=card.dataset.drag;
+      drag={who:avatar(),ids:selected.has(id)?[...selected]:[id]};
+      e.dataTransfer.effectAllowed='move';
+      e.dataTransfer.setData('text/plain',card.querySelector('strong').textContent);
+    };
+    lib.ondragover=e=>{
+      const target=e.target.closest('[data-level]');
+      if(!drag||drag.who!==avatar()||!target||target.dataset.level==='all')return;
+      e.preventDefault();e.dataTransfer.dropEffect='move';
+      if(!target.classList.contains('fn-drop')){clearDrop();target.classList.add('fn-drop');}
+    };
+    lib.ondragleave=e=>{
+      const target=e.target.closest('[data-level]');
+      if(target&&!target.contains(e.relatedTarget))clearDrop();
+    };
+    lib.ondrop=e=>{
+      const target=e.target.closest('[data-level]');
+      if(!drag||drag.who!==avatar()||!target||target.dataset.level==='all')return;
+      e.preventDefault();
+      clearDrop();assign(drag.ids,target.dataset.level);drag=null;
+    };
+    lib.ondragend=()=>{clearDrop();drag=null;};
+  }
+
   const pending=()=>state()?.collection.filter(p=>p.state==='pending')||[];
   const stage=p=>p?.state==='pending'?(network?'À reprendre':working===p.source&&progress?progress:'En attente'):p?.hasScripts?'3 scripts':p?'À compléter':'Référence';
   const btn=(k,label,cls='')=>`<button type="button" class="${cls}" data-lib="${k}">${label}</button>`;
@@ -21,9 +205,10 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
     else sessionStorage.removeItem('shopway-editorial-tab');
     if(updateURL && new URL(location.href).searchParams.get('page')==='studio'){
       const dest=new URL(location.href);
+      if(next!=='library')dest.searchParams.delete('view');
       dest.searchParams.set('tab',next);history.replaceState(history.state,'',dest);
     }
-    mode=next;focus=key;term=kind=length=theme='';sort='date';matches=null;selected.clear();
+    activeGoal='all';drag=null;mode=next;focus=key;term=kind=length=theme='';sort='date';matches=null;selected.clear();
   }
   async function mac(op,who,id='',payload={},extra={},renew=false){
     const online=window.shopwayPrivate;
@@ -106,30 +291,55 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
     if(focus)return '<div class="lib-detail">'+btn('library','← Collection')+'<section data-preview="'+esc(focus)+'"></section></div>';
     const all=items();
     const filter=(id,title,opts,current)=>`<select data-filter="${id}" aria-label="${title}">${option('',title,current)+[...new Set(opts.filter(Boolean))].sort().map(v=>option(v,v,current)).join('')}</select>`;
-    return `<section class="lib"><details class="lib-import" ${all.length?'':'open'}><summary>Importer plusieurs liens</summary>
+    return `<section class="lib" data-collection data-layout="${funnel?'tunnel':'grid'}">
+      ${toolbar()}
+      <details class="lib-import" ${all.length||funnel?'':'open'}><summary>Importer plusieurs liens</summary>
       <textarea data-links placeholder="Un lien par ligne · 100 vidéos maximum" aria-label="Liens des vidéos"></textarea>
+      <select aria-label="Objectif des vidéos importées" data-batch-goal>${choices(funnel?activeGoal:'')}</select>
       ${btn('batch','Ajouter à la collection','lib-primary')}<span role="alert"></span></details>
+      <div class="fn-phone" hidden></div>
+      <div class="fn-body">
+      <div data-levels role="group" aria-label="Étapes du tunnel"></div>
+      <div class="fn-right">
+      <div data-stage-info></div>
+      <div data-empty></div>
+      <div data-results>
       <div class="lib-filters"><input data-find aria-label="Rechercher dans les vidéos" placeholder="Titre, sujet, paroles…" value="${esc(term)}">
       ${filter('kind','Formats',all.map(i=>i.format),kind)}${filter('theme','Thèmes',all.map(i=>i.theme),theme)}
       <select aria-label="Durée" data-filter="length">${option('','Durée',length)+option('short','Moins de 30 s',length)+option('med','30 à 60 s',length)+option('long','Plus de 60 s',length)}</select>
       <select aria-label="Trier par" data-filter="sort">${option('date','Ajouts récents',sort)+option('views','Plus vues',sort)+option('duration','Plus courtes',sort)}</select></div>
-      <div class="lib-select" data-bar></div><div class="lib-grid" data-library></div></section>`;
+      <div class="lib-select" data-bar></div><div class="lib-grid" data-library></div></div></div></div></section>`;
   }
   function bar(){
     const node=el('[data-bar]');
-    if(node)node.innerHTML=btn('all',selected.size?'Désélectionner · '+selected.size:'Tout sélectionner')+(selected.size?'<span>Mes tâches</span>'+btn('today','Aujourd’hui')+btn('tomorrow','Demain','lib-primary'):'');
+    if(!node)return;
+    const total=el('[data-library]').querySelectorAll('[data-pick]').length;
+    node.innerHTML=total?btn('all',selected.size?'Désélectionner · '+selected.size:'Tout sélectionner')+(selected.size?
+      `<select aria-label="Classer la sélection" data-bulk><option disabled selected>Classer dans…</option>${choices(null)}</select><span>Mes tâches</span>`+btn('today','Aujourd’hui')+btn('tomorrow','Demain','lib-primary'):''):'';
+
   }
+  let observer;
   function list(){
     const node=el('[data-library]');
     if(!node)return;
-    const all=items().filter(p=>(!term||matches?.includes(p.id)||[p.theme,p.format,p.recit].join(' ').toLowerCase().includes(term.toLowerCase()))&&(!theme||theme===p.theme)&&(!kind||kind===p.format)&&(!length||p.duration&&(length==='short'?p.duration<30:length==='med'?p.duration>=30&&p.duration<=60:p.duration>60)));
+    const {videos,available}=collectionData();
+    drawTunnel(videos,available);
+    const all=videos.filter(p=>(!funnel||activeGoal==='all'||activeGoal===p.goal)&&(!term||matches?.includes(p.id)||[p.theme,p.format,p.recit].join(' ').toLowerCase().includes(term.toLowerCase()))&&(!theme||theme===p.theme)&&(!kind||kind===p.format)&&(!length||p.duration&&(length==='short'?p.duration<30:length==='med'?p.duration>=30&&p.duration<=60:p.duration>60)));
     if(sort==='views')all.sort((a,b)=>(b.views??-1)-(a.views??-1));
     if(sort==='duration')all.sort((a,b)=>(a.duration??Infinity)-(b.duration??Infinity));
-    node.innerHTML=all.map(p=>`<article><label><input type="checkbox" data-pick="${p.id}" aria-label="Sélectionner ${esc(p.title)}" ${selected.has(p.id)?'checked':''}></label>
-      <button data-lib="item" data-id="${p.id}" type="button"><div class="lib-cover">${icon('folder')}${p.frame?'<img alt="" data-frame="'+p.id+'">':''}<span>${esc(p.format||p.platform)}</span></div>
-      <small>${esc(label(p))}</small><strong>${esc(p.title)}</strong><small>${esc([p.theme,p.recit,stage(p.state?p:null)].filter(Boolean).join(' · '))}</small></button></article>`).join('')||'<p>Aucune vidéo dans cette sélection.</p>';
-    const watcher=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){watcher.unobserve(e.target);display(e.target,'frame',avatar(),e.target.dataset.frame);}}));
-    node.querySelectorAll('img').forEach(n=>watcher.observe(n));
+    const visible=new Set(all.map(p=>p.id));
+    for(const id of selected)if(!visible.has(id))selected.delete(id);
+    node.innerHTML=all.map(p=>`<article data-drag="${p.id}" draggable="${funnel}"><label><input type="checkbox" data-pick="${p.id}" aria-label="Sélectionner ${esc(p.title)}" ${selected.has(p.id)?'checked':''}></label>
+      <button data-lib="item" data-id="${p.id}" type="button"><div class="lib-cover">${icon('folder')}${p.frame?'<img alt="" data-frame="'+p.id+'">':p.cover?'<img loading="lazy" alt="" referrerpolicy="no-referrer" src="'+esc(p.cover)+'">':''}<span>${esc(p.format||p.platform)}</span></div>
+      <small>${esc(label(p))}</small><strong>${esc(p.title)}</strong><small>${esc([p.theme,p.recit,stage(p.state?p:null)].filter(Boolean).join(' · '))}</small></button>${picker(p)}</article>`).join('')||
+      (funnel&&activeGoal!=='all'&&!videos.some(p=>p.goal===activeGoal)?
+      `<div class="fn-empty"><div class="fn-stack">${icon('play')}</div><h3>${activeGoal?'Aucune vidéo à cet étage':'Tout est classé'}</h3>
+      ${activeGoal?btn('pick-goal','Choisir dans la collection','lib-primary'):btn('show-all','Voir toutes les vidéos','lib-primary')}${activeGoal?btn('import','Importer un lien'):''}</div>`:
+      '<p>Aucune vidéo dans cette sélection.</p>');
+    node.querySelectorAll('img:not([data-frame])').forEach(i=>i.onerror=()=>i.remove());
+    observer?.disconnect();
+    const watcher=observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){watcher.unobserve(e.target);display(e.target,'frame',avatar(),e.target.dataset.frame);}}));
+    node.querySelectorAll('[data-frame]').forEach(n=>watcher.observe(n));
     bar();
   }
   async function preview(node,id){
@@ -200,7 +410,7 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
     }catch(e){box.textContent=e.message;}
   }
   function mount(){
-    status();pump();list();scenes();
+    status();pump();bindFunnel();list();scenes();
     const node=el('.lib-detail [data-preview]');
     if(node)preview(node,node.dataset.preview);
     const form=el('[data-scene-form]');
@@ -228,7 +438,7 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
   document.addEventListener('change',e=>{
     const {pick,filter}=e.target.dataset;
     if(pick){if(e.target.checked)selected.add(pick);else selected.delete(pick);bar();}
-    if(filter){
+    if(filter&&e.target.closest('[data-collection]')){
       if(filter==='kind')kind=e.target.value;
       if(filter==='sort')sort=e.target.value;
       if(filter==='theme')theme=e.target.value;
@@ -242,7 +452,49 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
     const k=b.dataset.lib;
     b.disabled=true;
     try{
+      if(k==='library'&&focus&&mode==='library'){focus='';draw();return;}
       if(['new','scenes','library','ideas','shoot','board','captures'].includes(k)){reset(k);draw();return;}
+      if(k==='grid'||k==='tunnel'){
+        funnel=k==='tunnel';activeGoal='all';selected.clear();
+        sessionStorage.setItem('shopway-collection-layout',k);
+        const dest=new URL(location.href);
+        if(funnel)dest.searchParams.set('view','tunnel');else dest.searchParams.delete('view');
+        history.replaceState(history.state,'',dest);
+        el('[data-collection]').dataset.layout=k;
+        el('.fn-toggle').querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));
+        el('.lib-import').open=!funnel&&!items().length;
+        el('.fn-phone').hidden=true;
+        list();return;
+      }
+      if(k==='pick-goal'){pickForGoal();return;}
+      if(k==='show-all'){chooseLevel('all');return;}
+      if(k==='import'){
+        const box=el('.lib-import');
+        box.open=true;
+        el('[data-batch-goal]').value=funnel&&activeGoal!=='all'?activeGoal:'';
+        el('[data-links]').focus();
+        box.scrollIntoView({block:'nearest'});
+        return;
+      }
+      if(k==='phone'){
+        const box=el('.fn-phone');
+        box.hidden=!box.hidden;
+        if(!box.hidden){
+          box.innerHTML=`<div><strong>Depuis Captures</strong>${btn('phone','Fermer')}</div>`+
+            collectionData().available.map(c=>`<button type="button" data-lib="transfer" data-id="${esc(c.stamp)}"><span>${esc(c.title)}</span><small>${byGoal.get(c.goal)?.[1]||'À trier'}</small>${icon('plus')}</button>`).join('');
+          box.scrollIntoView({block:'nearest'});
+        }
+        return;
+      }
+      if(k==='transfer'){
+        const who=avatar();
+        const {source}=await api('captures',{action:'library',avatar:who,stamp:b.dataset.id});
+        await refresh(false);
+        if(who!==avatar()||!b.isConnected)return;
+        el('.fn-phone').hidden=true;
+        activeGoal=items().find(p=>p.id===source)?.goal||'';
+        list();toast('Vidéo ajoutée à la collection');return;
+      }
       if(k==='resume'){network='';pump();return;}
       if(k==='item'){focus=b.dataset.id;draw();return;}
       if(k==='edit'){const id=focus;reset();draw();const s=el('.st-origin select');s.value=id;s.dispatchEvent(new Event('change',{bubbles:true}));return;}
@@ -291,7 +543,9 @@ window.shopwayCollection=function({api,report,esc,icon,state,avatar,refresh,draw
         const area=el('[data-links]');
         const urls=area.value.trim().split(/\s+/).filter(Boolean);
         if(!urls.length||urls.length>100)throw Error('Colle entre 1 et 100 liens.');
-        const r=await add({avatar:avatar(),urls});
+        const goal=el('[data-batch-goal]').value;
+        const r=await add({avatar:avatar(),urls,...(goal?{goal}:{})});
+        if(funnel&&r.ids.length)activeGoal=goal||'all';
         area.value=r.errors.join('\n');
         area.closest('details').open=!!r.errors.length;
         area.parentNode.querySelector('span').textContent=r.errors.length?'Liens non reconnus ci-dessus.':'';

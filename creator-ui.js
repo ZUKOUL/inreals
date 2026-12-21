@@ -751,7 +751,7 @@ window.shopwayCreator = function ({
       studioForm(current,refs)+'<div class="st-archive"><details><summary>Historique · '+runs.length+'</summary>'+history+'</details>'+ledger+'</div>');
   }
 
-  const library=window.shopwayCollection({api,report,esc,icon,state:()=>data,avatar:()=>selected,toast,
+  const library=window.shopwayCollection({api,report,esc,icon,showModal,closeModal,state:()=>data,avatar:()=>selected,toast,
     draw:()=>{sourceId=runId='';result=null;draw();},
     refresh:async()=>{data=await api('state');if(app.page==='today'&&!document.querySelector('.cr-form,[data-draft]'))draw();},
     goTasks:(day,ids)=>{desk.showDay(day,selected,ids);navigate('today');}

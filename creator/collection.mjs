@@ -1,3 +1,4 @@
+import {goals} from './capture-catalog.mjs';
 import {z} from 'zod';
 import {id,now,paris,shift,check} from './db.mjs';
 import {avatar,social,addSource} from './library.mjs';
@@ -32,12 +33,30 @@ const meta=z.object({
   video:z.boolean().default(false),frame:z.boolean().default(false),scene:key.optional()
 });
 const change=z.object({
-  avatar:z.string(),urls:z.array(z.string().max(1000)).max(100).default([]),
+  goal:z.enum(goals).optional(),avatar:z.string(),urls:z.array(z.string().max(1000)).max(100).default([]),
   ids:z.array(key).max(100).default([]),day:z.iso.date().optional(),retry:z.boolean().default(false),
   objective:z.string().max(350).default('Expliquer une méthode concrète'),product:z.string().max(140).optional()
 });
 
+const classify = z.strictObject({
+  action: z.literal('classify'), avatar: z.string(), ids: z.array(key).min(1).max(2000), goal: z.enum(goals),
+});
+
+// Classification must never create a task, restart production or replace the writing brief.
+function assignGoal(db, who, ids, goal) {
+  const sources = [...new Set(ids)];
+  const owns = db.prepare('SELECT 1 FROM sources WHERE id=? AND avatar=?');
+  check(sources.every(source => owns.get(source,who)), 'Référence absente de ce profil.', 404);
+  const save = db.prepare('INSERT INTO collection_goals(source,goal) VALUES(?,?) ON CONFLICT(source) DO UPDATE SET goal=excluded.goal');
+  for (const source of sources) save.run(source,goal);
+  return {ids:sources, goal};
+}
+
 export function collect(db,input){
+  if (input.action === 'classify') {
+    const {avatar:who,ids,goal}=classify.parse(input);
+    return assignGoal(db,who,ids,goal);
+  }
   const opts=change.parse(input);
   const a=avatar(db,opts.avatar);
   const ids=new Set(opts.ids);
@@ -79,6 +98,7 @@ export function collect(db,input){
       deliverable:'Une vidéo brute à relire',action:'studio'});
     tasks.push(task);
   }
+  if (opts.goal !== undefined) assignGoal(db,a.id,ids,opts.goal);
   return {ids:[...ids],tasks,errors};
 }
 

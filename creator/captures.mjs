@@ -42,7 +42,7 @@ const input = z.discriminatedUnion('action', [
   }),
   z.strictObject({ action: z.literal('preview'), id: z.uuid() }),
   z.strictObject({ action: z.literal('retry'), id: z.uuid() }),
-  z.strictObject({ action: z.enum(['board', 'idea']), stamp, avatar: z.enum(['self', 'lio', 'chanel']) }),
+  z.strictObject({ action: z.enum(['board', 'idea', 'library']), stamp, avatar: z.enum(['self', 'lio', 'chanel']) }),
 ]);
 
 function presets(db) {
@@ -183,7 +183,7 @@ function transfer(db, d, all, entry) {
     'Classement incompatible avec le profil.',
     403,
   );
-  db.prepare('INSERT OR IGNORE INTO capture_links(stamp,avatar) VALUES(?,?)').run(entry.stamp, d.avatar);
+  if (d.action !== 'library') db.prepare('INSERT OR IGNORE INTO capture_links(stamp,avatar) VALUES(?,?)').run(entry.stamp, d.avatar);
   const title = (card.title || preset.label).slice(0, 150);
   const prior = db
     .prepare(
@@ -232,6 +232,7 @@ function transfer(db, d, all, entry) {
     found && (!transcript || found.transcript === transcript)
       ? found.id
       : addSource(db, { avatar: d.avatar, url: card.url, title, transcript });
+  if (d.action === 'library') return { source };
   const result = board(db, {
     avatar: d.avatar,
     action: 'add',

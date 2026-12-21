@@ -63,7 +63,7 @@ export function createAPI(directory, http, options = {}) {
       portraits: all('SELECT * FROM portraits'),
       memories: all('SELECT * FROM memories ORDER BY created DESC'),
       competitors: all('SELECT * FROM competitors ORDER BY created DESC'),
-      sources: all('SELECT * FROM sources ORDER BY consentAt DESC').map((s) => ({
+      sources: all('SELECT s.*, g.goal AS collectionGoal FROM sources s LEFT JOIN collection_goals g ON g.source=s.id ORDER BY s.consentAt DESC').map((s) => ({
         ...s,
         modality: modality(s),
         digest: undefined,
@@ -174,7 +174,7 @@ export function createAPI(directory, http, options = {}) {
             'memories',
             'competitors',
             'sources',
-            'board_cards','board_answers','captures','capture_entries','capture_presets','capture_links',
+            'collection_goals','board_cards','board_answers','captures','capture_entries','capture_presets','capture_links',
             'editorial_sets','ideas','channels','shots','editorial_plans',
             'productions','creatives','readings','brand_log','destinations',
             'tasks',
