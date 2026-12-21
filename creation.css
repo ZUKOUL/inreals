@@ -111,3 +111,21 @@
 .mu-info select{max-width:138px;background:#242628;padding:8px;border-radius:8px}
 .mu-info label:not(.mu-drop){flex-wrap:wrap}
 .mu .mu-refs small{color:#c1a8b8}
+.mu-dialog:has(.mu-catalog){width:520px;max-width:92vw;padding:16px}
+.mu-catalog header,.mu-catalog nav,.mu-results button{display:flex;justify-content:space-between;align-items:center}
+.mu-catalog header{font-size:16px}
+.mu-catalog header button,.mu-catalog nav button{padding:8px}
+.mu-catalog nav{gap:4px;background:#101112;padding:3px;border-radius:12px}
+.mu-catalog nav button{flex:1;font-size:12px}
+.mu-catalog nav button[aria-pressed=true]{background:#37393f;color:white}
+.mu-catalog input,.mu .mu-generate{padding:12px;border:1px solid #3c3e44;border-radius:11px;background:#121314}
+.mu-dialog .mu-catalog .mu-results{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;max-height:min(420px,46dvh);overflow-y:auto;gap:6px;scrollbar-width:thin}
+.mu-catalog .mu-results button{justify-content:space-between;text-align:left;background:#232528;padding:12px;border:1px solid transparent}
+.mu-catalog .mu-results button[aria-pressed=true]{border-color:#f452b6;background:#301c29}
+.mu .mu-generate{border-color:#f452b6;width:100%}
+.mu-card pre{white-space:pre-wrap;overflow:auto;max-height:300px;padding:8px;font:inherit;user-select:text}
+.mu .mu-caption{padding:12px}
+.mu-card img[data-job]{object-fit:contain}
+.mu-card audio{min-width:0}
+.mu .mu-row span{min-width:0}
+@media(max-width:450px){.mu-catalog nav button{font-size:11px;padding:8px 3px}.mu-dialog:has(.mu-catalog){padding:10px}}
