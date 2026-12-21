@@ -68,7 +68,11 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     function onKey(e){if(e.key==='Escape')closeTools();}
     function closeTools(){
       const el=find('.mu-picker');
-      if(el){el.hidden=true;find('[data-mu=tools]').setAttribute('aria-expanded','false');}
+      if(el&&!el.hidden){
+        const trigger=find('[data-mu=tools]');
+        if(el.contains(document.activeElement))trigger.focus();
+        el.hidden=true;trigger.setAttribute('aria-expanded','false');
+      }
     }
     document.addEventListener('keydown',onKey);
     const outside=e=>{if(menu&&!e.target.closest('.mu-mentions'))hideMenu();if(!e.target.closest('.mu-launch'))closeTools();};
@@ -122,8 +126,8 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     const cleanup=stop;
     stop=()=>{observer.disconnect();cleanup();};
     const toolBtn=k=>`<button data-tool="${k}" aria-pressed="${(tool==='video'&&current?({image:'images',audio:'voice'})[current.category]||'video':tool)===k}">${sym(tools[k][1])}${tools[k][0]}</button>`;
-    const pick=()=>`<div class="mu-launch"><button data-mu="tools" aria-expanded="false">${sym('tools')}Outils</button>
-      <div class="mu-picker" hidden><b>Outils</b><div>${Object.keys(tools).map(toolBtn).join('')}</div></div></div>`;
+    const pick=()=>`<div class="mu-launch"><button data-mu="tools" aria-controls="mu-tools" aria-expanded="false">${sym('tools')}Outils</button>
+      <div class="mu-picker" id="mu-tools" hidden><header><b>Outils</b><button data-mu="close-tools" aria-label="Fermer les outils">${sym('close')}</button></header><div>${Object.keys(tools).map(toolBtn).join('')}</div></div></div>`;
     const categories={video:'Vidéo',image:'Image',audio:'Audio',chat:'Texte'};
     let models=[],current=null,category='video',other={prompt:'',ratio:'9:16',duration:5};
     const amount=n=>n.toLocaleString('fr-FR',{maximumFractionDigits:8})+' $';
@@ -1391,6 +1395,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         if(d.sound&&!d.voice)d.voice=asset(d.portrait)?.voiceId||null;
         changed();return show('video');
       }
+      if(mu==='close-tools'){closeTools();find('[data-mu=tools]').focus();return;}
       if(mu==='tools'){
         const el=find('.mu-picker');
         el.hidden=!el.hidden;b.setAttribute('aria-expanded',String(!el.hidden));return;

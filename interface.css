@@ -389,3 +389,22 @@
 @media(max-width:440px){
  .mu-shell[data-size="1"]:not([data-format=row]) .mu-grid{--shot-width:110px}
 }
+
+/* Menu Outils : mêmes pastilles et fermeture que les choix du Studio. */
+#mu-tools{
+ width:min(350px,calc(100cqw - 32px),calc(100vw - 32px));padding:16px;
+ background:var(--ui-panel);border:1px solid var(--ui-line);border-radius:22px;
+ box-shadow:0 12px 32px #0003;max-height:70dvh;overflow:auto
+}
+[data-theme=dark] #mu-tools{--ui-panel:#222;--ui-line:#404040;--ui-lift:#343434}
+#mu-tools header{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}
+#mu-tools header b{margin:0;font-size:18px;color:var(--ui-text)}
+#mu-tools header button{width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--ui-lift);color:var(--ui-muted)}
+#mu-tools>div{display:flex;flex-wrap:wrap;gap:8px}
+#mu-tools button[data-tool]{
+ display:inline-flex;flex-direction:row;gap:6px;min-height:36px;height:auto;padding:7px 12px;
+ background:transparent;color:var(--ui-muted);border:1px solid var(--ui-line);border-radius:999px
+}
+#mu-tools button:hover{background:var(--ui-lift);color:var(--ui-text)}
+#mu-tools button[aria-pressed=true]{color:var(--ui-panel);background:var(--ui-text);border-color:var(--ui-text)}
+#mu-tools button svg{width:15px;height:15px}
