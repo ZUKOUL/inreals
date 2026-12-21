@@ -178,7 +178,6 @@ window.shopwayAccount = (() => {
       <button type="button" class="ac-collapse" aria-label="Réduire le menu" aria-controls="ac-menu" aria-expanded="true">${icon('panel')}</button>
       <button type="button" class="ws-icon-button ws-drawer-close" data-action="close-drawer" aria-label="Fermer le menu">${icon('panel')}</button>
     </div>
-      <button type="button" class="ac-owner" data-nav="account" aria-label="Mon compte"><span class="ac-photo" data-ac-photo></span><span data-ac-label>Mon compte</span>${icon('chevron-down')}</button>
     <div class="ac-launch" role="group" aria-label="Mini-apps">${apps.map(([id,label,image])=>`<button type="button" data-launch="${id}" aria-label="${label}" title="${label}"><i style="background-image:url('/public/assets/shopway/apps/${image}.png')"></i><span>${label}</span></button>`).join('')}</div>
     <button type="button" class="ac-search" data-ac-search aria-label="Rechercher dans Shopway">${icon('search')}<span>Rechercher</span><kbd>⌘K</kbd></button>
     <nav class="ac-local" aria-label="Dans cette application" hidden></nav>
@@ -188,6 +187,7 @@ window.shopwayAccount = (() => {
     </nav>
     <div class="ws-sidebar-foot ac-foot">
       <button type="button" class="ac-pref" data-nav="settings" aria-label="Paramètres">${icon('settings')}<span>Paramètres</span></button>
+      <button type="button" class="ac-owner" data-nav="account" aria-label="Mon compte"><span class="ac-photo" data-ac-photo></span><span data-ac-label>Mon compte</span>${icon('chevron-down')}</button>
     </div>
    </aside><div class="ws-drawer-scrim" data-action="close-drawer"></div>`;
   }
