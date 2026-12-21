@@ -490,7 +490,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     function editReference(kind,a=null,range=null){
       hideMenu();
       dialog.onclose=null;
-      dialog.innerHTML=`<form class="mu-person"><h2>${a?'Modifier':'Créer'} ${single[kind]}</h2>
+      dialog.innerHTML=`<form class="mu-person"><header><h2>${a?'Modifier':'Créer'} ${single[kind]}</h2><button type="button" data-dismiss aria-label="Fermer">${sym("close")}</button></header>
       <label>Nom<input name="title" maxlength="60" required placeholder="${kind==='portrait'?'Jahseh':'Chambre'}" value="${esc(a?.name||'')}"></label>
       <label>Description facultative<textarea name="description" rows="2" maxlength="300" placeholder="${kind==='portrait'?'Coiffure, tenue, signes distinctifs…':'Mobilier, ambiance, éclairage…'}">${esc(a?.description||'')}</textarea></label>
       ${a?thumb(a):`<label class="mu-file">Photo de référence · JPEG ou PNG<input name="photo" type="file" accept="image/png,image/jpeg" required></label>`}
@@ -504,6 +504,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       <p role="alert"></p><div><button type="button" data-cancel>Annuler</button><button class="mu-primary">${a?'Enregistrer':range?'Créer et insérer':'Créer'}</button></div></form>`;
       const form=dialog.querySelector('form');
       const voice=kind==='portrait'?voiceEditor(form,a):null;
+      form.querySelector('[data-dismiss]').onclick=()=>form.querySelector('[data-cancel]').click();
       form.querySelector('[data-cancel]').onclick=()=>dialog.close();
       form.onsubmit=async e=>{
         e.preventDefault();
@@ -765,13 +766,13 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       const selected=job||videos[0];
       dialog.onclose=null;
       dialog.innerHTML=`<div class="mu-person mu-audit">
-        <h2>Nettoyer la vidéo</h2>
+        <header><h2>Nettoyer la vidéo</h2><button data-close aria-label="Fermer">${sym("close")}</button></header>
         <p>Analyse locale des dates, de la localisation, de l’appareil et du logiciel. La copie conserve la vidéo et l’audio d’origine.</p>
         ${selected?`<select aria-label="Vidéo générée">${videos.map(a=>`<option value="${a.id}" ${a===selected?'selected':''}>${esc(a.name||'Vidéo')} · ${new Date(a.at).toLocaleString('fr-FR')} · ${esc(a.draft.scene.slice(0,40))}</option>`).join('')}</select>`:'<small>Aucune vidéo terminée pour ce profil.</small>'}
         <video playsinline controls hidden></video>
         <div role="status"></div>
         <button data-external>Choisir un fichier sur l’ordinateur</button>
-        <button data-close>Fermer</button></div>`;
+        </div>`;
       const pane=dialog.querySelector('.mu-audit'),report=pane.querySelector('[role=status]');
       const preview=pane.querySelector('video'),choices=pane.querySelector('select');
       let run=0,download,src;
@@ -1203,11 +1204,14 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       if(mu==='retry')return load();
       if(mu==='review')return generateMuse();
       if(mu==='mode'){
-        dialog.innerHTML=`<form method="dialog"><h2>Mode vidéo</h2>
-          <button value="text">Texte seul</button>
-          <button value="portrait">Avec un personnage</button>
-          <button value="images">Avec des images</button>
-          <button value="cancel">Annuler</button></form>`;
+        dialog.innerHTML=`<form method="dialog" class="mu-video-choice">
+          <header><h2>Mode vidéo</h2><button value="cancel" aria-label="Fermer">${sym('close')}</button></header>
+          <fieldset><legend>À partir de quoi veux-tu créer ta vidéo ?</legend>
+          <button value="text">${sym('note')}Texte seul</button>
+          <button value="portrait">${sym('users')}Avec un personnage</button>
+          <button value="images">${sym('media')}Avec des images</button>
+          </fieldset>
+          ${assets.some(selected)?'<p>« Texte seul » retire les références de cette scène.</p>':''}</form>`;
         dialog.returnValue='';
         dialog.onclose=()=>{
           if(dialog.returnValue==='text'){Object.assign(d,{portrait:null,voice:null,room:null,images:[]});changed();render();}

@@ -81,10 +81,10 @@
 .ws-app .mu .mu-camera input:checked{background:#779736}
 .ws-app .mu .mu-card[data-chosen=true]{border-color:#bced46;box-shadow:none}
 .ws-app .mu :is(button,input,textarea,[contenteditable]):focus-visible{outline-color:#bced46}
-.ws-app .ws-content :is(.mu button.mu-primary,.tr-actions button.tr-dark,.lib button.lib-primary){
+.ws-app .ws-content :is(.mu button.mu-primary:not([data-mu]),.tr-actions button.tr-dark,.lib button.lib-primary){
  background:var(--ui-key);color:#182006;border:1px solid transparent;box-shadow:none;border-radius:999px;font-weight:500!important;filter:none
 }
-.ws-app .ws-content :is(.mu button.mu-primary,.tr-actions button.tr-dark,.lib button.lib-primary):enabled:hover{background:#cafa55;color:#111;filter:none}
+.ws-app .ws-content :is(.mu button.mu-primary:not([data-mu]),.tr-actions button.tr-dark,.lib button.lib-primary):enabled:hover{background:#cafa55;color:#111;filter:none}
 .ws-app .lib .lib-find input[data-find]{margin:0;padding:0;min-width:0;width:100%;height:auto;background:none;border:0;color:inherit;box-shadow:none;outline:0}
 .ws-app .lib .lib-find{margin-block:18px 24px}
 .ws-app .lib .lib-find svg{width:15px;height:15px;flex:none}
@@ -142,6 +142,69 @@
  box-shadow:inset 0 3px 8px #fff5,inset 0 0 5px #dedaff55,0 0 6px #948aff55,0 8px 20px -5px #7166ef85;
  text-shadow:0 1px 2px #30278955
 }
-.ws-app .ws-content .mu button.mu-primary[data-mu]:enabled:hover{filter:brightness(1.06)}
-.ws-app .ws-content .mu button.mu-primary[data-mu]:enabled:active{filter:brightness(.93)}
 .ws-app .ws-content .mu button.mu-primary[data-mu]:disabled{box-shadow:none}
+.ws-app .ws-content .mu button.mu-primary[data-mu]:enabled:is(:hover,:active){
+ background:linear-gradient(#5445b2,#3a2d94 65%,#30247d);color:white;border-color:#8274dc;
+ box-shadow:inset 0 2px 6px #fff3,0 4px 14px -5px #6256dc88;filter:none
+}
+.ws-app .ws-content .mu button.mu-primary[data-mu]:enabled:active{filter:brightness(.78)}
+.ws-app .mu dialog.mu-dialog{
+ --sheet:#fff;--well:#f6f6f6;--rim:#dedede;--hint:#646464;
+ width:480px;max-width:calc(100vw - 24px);max-height:92dvh;padding:clamp(15px,4vw,21px);
+ background:var(--sheet);border:1px solid var(--rim);border-radius:26px;
+ color:var(--ui-text);box-shadow:0 20px 70px #0004;overscroll-behavior:contain
+}
+[data-theme=dark] .ws-app .mu dialog.mu-dialog{--sheet:#222;--well:#151515;--rim:#393939;--hint:#b6b6b6}
+.ws-app .mu .mu-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ws-app .mu .mu-dialog header :is(h2,b){margin:0;font-size:19px;font-weight:600!important;letter-spacing:-.02em!important}
+.ws-app .mu .mu-dialog header button[aria-label]{display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border-radius:50%;background:var(--ui-line);color:var(--hint)}
+.ws-app .mu .mu-dialog header button:hover{color:var(--ui-text)}
+.ws-app .mu .mu-dialog :is(input:not([type=file]),textarea,select,.mu-audit [role=status]){
+ background-color:var(--well);color:var(--ui-text);border:1px solid var(--rim);border-radius:12px;padding:11px;width:100%;height:auto;min-width:0
+}
+.ws-app .mu .mu-dialog :is(input,textarea,select,button):focus-visible{outline:2px solid #489cff;outline-offset:1px}
+.ws-app .mu .mu-dialog fieldset{margin:0;min-width:0}
+.ws-app .mu .mu-video-choice fieldset,.ws-app .mu .mu-catalog nav{
+ display:flex;flex-wrap:wrap;justify-content:flex-start;background:none;padding:0;border:0;gap:8px
+}
+.mu-video-choice legend{font-size:13px;margin:2px 0 12px;padding:0}
+.ws-app .mu .mu-dialog :is(.mu-video-choice fieldset button,.mu-catalog nav button,[data-external],[data-cancel],[data-refresh]){
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;
+ border-radius:999px;border:1px solid var(--rim);padding:9px 13px;color:var(--hint);background:transparent
+}
+.ws-app .mu .mu-dialog :is(.mu-video-choice fieldset button,.mu-catalog nav button,[data-external],[data-cancel],[data-refresh]):hover,
+.ws-app .mu .mu-dialog .mu-catalog nav button[aria-pressed=true]{color:var(--ui-text);background:var(--well);border-color:var(--hint)}
+.mu-video-choice p{color:var(--hint);font-size:12px;margin:0}
+.ws-app .mu .mu-dialog .mu-results button{background:transparent;border-bottom:1px solid var(--rim);border-radius:0;color:var(--ui-text)}
+.ws-app .mu .mu-dialog .mu-results button:is(:hover,[aria-pressed=true]){background:var(--well);border-color:var(--rim);border-radius:12px}
+.ws-app .mu .mu-dialog .mu-results button[aria-pressed=true]{border-color:#489cff}
+.ws-app .mu .mu-dialog .mu-person label{gap:6px;color:var(--hint);font-size:12px}
+
+/* Le sélecteur conserve son comportement clavier, ses événements et sa valeur. */
+.ws-app select:focus-visible{outline:2px solid #489cff!important;outline-offset:2px}
+@supports (appearance:base-select) and selector(select::picker(select)){
+ @media (forced-colors:none){
+  .ws-app select:not([multiple],[size]),
+  .ws-app select:not([multiple],[size])::picker(select){appearance:base-select!important}
+  .ws-app .ws-content select:not([multiple],[size])::picker-icon{display:none}
+  .ws-app select:not([multiple],[size])::picker(select){
+    background:var(--ui-panel);color:var(--ui-text);border:1px solid var(--ui-line);
+    border-radius:17px;padding:5px;margin-block:6px;min-width:min(164px,90vw);max-width:94vw;
+    max-height:min(350px, 50dvh);overflow:auto;overscroll-behavior:contain;
+    box-shadow:0 12px 32px #0003,0 2px 6px #0001;scrollbar-width:thin
+  }
+  .ws-app select:not([multiple],[size]) option{
+    background:transparent;color:inherit;display:flex;align-items:center;gap:12px;
+    min-height:36px;border-radius:11px;padding:8px 11px;font-size:13px;
+    white-space:normal;overflow-wrap:anywhere;cursor:pointer
+  }
+  .ws-app select:not([multiple],[size]) option[hidden]{display:none}
+  .ws-app select:not([multiple],[size]) option:checked{background:var(--ui-lift);font-weight:500!important}
+  .ws-app select:not([multiple],[size]) option::checkmark{order:1;margin-left:auto}
+  .ws-app select:not([multiple],[size]) option:disabled{opacity:.5;cursor:default}
+  .ws-app select:not([multiple],[size]) option:enabled:is(:hover,:focus-visible){
+   background:color-mix(in srgb,var(--ui-text) 12%,var(--ui-panel))
+  }
+ }
+}
+.ws-app .mu .mu-toolbar select{min-width:108px}
