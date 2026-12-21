@@ -191,6 +191,17 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       <footer><div class="mu-step"><button data-count="-1" aria-label="Une image de moins" ${photo.count<=1?'disabled':''}>−</button>${photo.count} / ${maxOutputs}<button data-count="1" aria-label="Une image de plus" ${photo.count>=maxOutputs?'disabled':''}>+</button></div>
       <button class="mu-primary" type="button" data-mu="photo" ${busy?'disabled':''}>${sym('play')}${busy?'Génération…':'Générer · '+rate}</button></footer>`;
     }
+    async function compatibleImage(file){
+      if(file.type==='image/webp'){
+        const bitmap=await createImageBitmap(file);
+        const canvas=document.createElement('canvas');
+        canvas.width=bitmap.width;canvas.height=bitmap.height;
+        canvas.getContext('2d').drawImage(bitmap,0,0);bitmap.close();
+        file=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+        if(!file||file.size>20971520)throw Error('Image trop volumineuse après conversion en PNG.');
+      }
+      return file;
+    }
     async function addPhotos(files){
       if(!files.length||busy||!ready||dialog.open)return;
       if(visuals().length+files.length>current.photo.maxRefs)return toast('Maximum de '+current.photo.maxRefs+' références avec ce modèle.');
@@ -199,14 +210,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           if(!active())return;
           if(file.size>20971520)throw Error('Chaque image doit peser au plus 20 Mo.');
           const name=file.name.slice(0,120);
-          if(file.type==='image/webp'){
-            const bitmap=await createImageBitmap(file);
-            const canvas=document.createElement('canvas');
-            canvas.width=bitmap.width;canvas.height=bitmap.height;
-            canvas.getContext('2d').drawImage(bitmap,0,0);bitmap.close();
-            file=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-            if(!file||file.size>20971520)throw Error('Image trop volumineuse après conversion en PNG.');
-          }
+          file=await compatibleImage(file);
           const a=await mac('Add','',file,{kind:'images',name});
           assets.unshift(a);photo.images.push(a.id);
         }
@@ -1063,7 +1067,19 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       applyLayout();
       try{localStorage.setItem(layoutKey,JSON.stringify(layout));}catch{}
     }
+    let generated=true;
+    const finishedImage=j=>j.category==='image'&&j.status==='done';
     function gallery(){
+      const picker=['images','portrait','room'].includes(tool)&&jobs.some(finishedImage);
+      const tabs=picker?`<div class="mu-source">
+        <button data-source="generated" aria-pressed="${generated}">Images générées</button>
+        <button data-source="assets" aria-pressed="${!generated}">Mes références</button>
+      </div>`:'';
+      if(picker&&generated){
+        visible=[];
+        const images=jobs.filter(finishedImage).filter(j=>[j.name,j.model,j.draft?.scene].join(' ').toLowerCase().includes(search.toLowerCase()));
+        return tabs+(images.length?`<div class="mu-grid">${images.map(j=>`<button class="mu-use" data-attach="${tool}" data-id="${j.id}" title="${esc(j.draft?.scene||j.name||'Image')}">${result(j)}<span>${sym('plus')} Utiliser</span></button>`).join('')}</div>`:'<p>Aucun résultat</p>');
+      }
       const refs=!!labels[tool];
       if(folder&&!folders().includes(folder))folder='';
       const list=(refs?assets.filter(a=>a.kind===tool):jobs.filter(j=>!folder||j.folder===folder).filter(j=>filter==='all'||filter==='favorites'&&j.favorite||j.status===filter||filter==='pending'&&generating(j)))
@@ -1079,11 +1095,11 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       }
       visible=refs?[]:list.filter(a=>a.status==='done'&&a.category!=='chat');
       const status={pending:'En cours',sending:'Envoi à vérifier',unknown:'Vérifie la console ArgoLink avant de relancer',failed:'Échec',expired:'Expirée',done:'Terminée'};
-      if(!list.length)return `<div class="mu-empty"><div><i></i><i>${sym(refs?tools[tool][1]:'play')}</i><i></i></div>
+      if(!list.length)return tabs+`<div class="mu-empty"><div><i></i><i>${sym(refs?tools[tool][1]:'play')}</i><i></i></div>
         <b>${search||filter!=='all'?'Aucun résultat':refs?'Aucune référence':'Ta galerie'}</b>
         <p>${refs?'Importe un fichier pour commencer.':'Tes créations apparaîtront ici.'}</p>
         ${!refs&&!search&&filter==='all'?`<button data-tool="portrait">${sym('plus')} Choisir un personnage</button>`:''}</div>`;
-      return `<div class="mu-grid">${list.map(a=>refs?`<article class="mu-card" data-chosen="${selected(a)}">
+      return tabs+`<div class="mu-grid">${list.map(a=>refs?`<article class="mu-card" data-chosen="${selected(a)}">
           ${a.kind==='voice'?`<audio controls data-media="${a.id}"></audio>`:`<button data-select="${a.id}">${thumb(a)}</button>`}
           <b>${esc(a.name)}</b>${kinds[a.kind]?`<small>${esc(fullTag(a))}${a.voiceId?' · '+esc(asset(a.voiceId)?.name||''):''}</small>`:''}<div><button data-select="${a.id}">${selected(a)?sym('check')+' Retirer':'Utiliser'}</button>${kinds[a.kind]?`<button data-edit-ref="${a.id}" aria-label="Modifier ${esc(a.name)}">${sym('pencil')}</button>`:''}<button data-delete="${a.id}" title="Supprimer du Mac">${sym('trash')}</button></div>
         </article>`:a.status==='done'&&['video','image'].includes(a.category)?compactCard(a):`<article class="mu-card">
@@ -1127,7 +1143,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     }
     function show(k){
       if(busy)return;
-      tool=k;filter='all';search='';
+      tool=k;filter='all';search='';generated=k==='images';
       render();
     }
     function toggle(a){
@@ -1254,11 +1270,72 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       await run(async()=>{
         const a=await mac('Add','',f,{kind,name:f.name.slice(0,120)});
         assets.unshift(a);
-        if(active()){toggle(a);await save();}
+        if(active()){generated=false;toggle(a);await save();}
       });
     }
-    root.ondragover=e=>{if(labels[tool]||imageMode())e.preventDefault();};
-    root.ondrop=e=>{e.preventDefault();if(dialog.open)return;
+    function attachGenerated(j,kind){
+      if(!ready||busy||dialog.open||!j||!finishedImage(j))return;
+      const state=working();
+      const name=((j.name||'Image')+' · '+new Date(j.at).toLocaleString('fr-FR')+' · '+j.id.slice(-8)).slice(-120);
+      const existing=assets.find(a=>a.kind===kind&&a.name===name);
+      if(existing&&selected(existing))return toast('Cette référence est déjà sélectionnée.');
+      if(imageMode()&&visuals().length>=current.photo.maxRefs&&(kind==='images'||!state[kind]))return toast('Nombre maximal de références atteint.');
+      if(!imageMode()&&kind==='images'&&d.images.length>=18)return toast('18 images complémentaires maximum.');
+      return run(async()=>{
+        let a=existing;
+        if(!a){
+          const blob=await compatibleImage(await movie(j.id));
+          if(!active())return;
+          if(blob.size>20971520)throw Error('Image de plus de 20 Mo. Réduis-la avant import.');
+          a=await mac('Add','',blob,{kind,name});
+          assets.unshift(a);
+        }
+        if(!active())return;
+        if(!imageMode())current=null;
+        tool='video';filter='all';search='';
+        toggle(a);await save();
+        toast(kind==='images'?'Image jointe au prompt.':labels[kind]+' ajouté.');
+      });
+    }
+    let dragged,zone;
+    function highlightDrop(next){
+      if(zone===next)return;
+      zone?.removeAttribute('data-dropping');
+      zone=next;
+      if(zone)zone.dataset.dropping=({portrait:'+ Personnage',room:'+ Décor',images:'+ Image'})[zone.dataset.tool]||'+ Joindre l’image';
+    }
+    function clearDrag(){highlightDrop(null);dragged=null;}
+    root.ondragstart=e=>{
+      const img=e.target.closest('.mu-shot img[data-job]');
+      if(!img||busy||tool!=='video'||(current&&!imageMode()))return;
+      dragged=jobs.find(j=>j.id===img.dataset.media&&finishedImage(j));
+      if(!dragged)return;
+      const dt=e.dataTransfer;
+      dt.clearData();dt.setData('application/x-shopway-image',dragged.id);dt.effectAllowed='copy';
+      const ghost=img.cloneNode();
+      ghost.className='mu-drag-preview';
+      document.body.append(ghost);
+      dt.setDragImage(ghost,36,44);
+      setTimeout(()=>ghost.remove(),0);
+    };
+    const dropZone=e=>e.target.closest('.mu-scene,.mu-photo-drop,.mu-refs [data-tool]:not([data-tool=voice])');
+    root.ondragend=clearDrag;
+    root.ondragleave=e=>{if(zone&&!zone.contains(e.relatedTarget))highlightDrop(null);};
+    root.ondragover=e=>{
+      if(dragged){
+        e.preventDefault();highlightDrop(dropZone(e));
+        e.dataTransfer.dropEffect=zone?'copy':'none';
+      }else if(labels[tool]||imageMode())e.preventDefault();
+    };
+    root.ondrop=e=>{
+      e.preventDefault();
+      if(dragged){
+        const j=dragged,target=dropZone(e);
+        clearDrag();
+        if(target&&e.dataTransfer.getData('application/x-shopway-image')===j.id)return attachGenerated(j,target.dataset.tool||'images');
+        return;
+      }
+      if(dialog.open)return;
       if(imageMode()&&['video','images'].includes(tool))return addPhotos([...e.dataTransfer.files]);
       if(labels[tool])upload(e.dataTransfer.files[0]);};
     root.oncompositionend=e=>{if(e.target===scene())syncScene(e.target);};
@@ -1283,7 +1360,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         return run(async()=>{
           const a=await mac('Copy',scene.id);
           assets.unshift(a);
-          if(active()){toggle(a);await save();}
+          if(active()){generated=false;toggle(a);await save();}
         });
       }
       if(el.hasAttribute('data-photo-files')||el.type==='file'&&tool==='images'&&imageMode())return addPhotos([...el.files]);
@@ -1320,6 +1397,10 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       if(e.target.closest('.mu-layout-trigger'))return;
       const b=e.target.closest('button');
       if(!b||dialog.contains(b))return;
+      if(b.dataset.source){
+        generated=b.dataset.source==='generated';
+        find('.mu-gallery').innerHTML=gallery();previews();return;
+      }
       if(b.dataset.pick){
         if(processing)return;
         const id=b.dataset.pick;
@@ -1353,19 +1434,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       if(b.dataset.createRef)return editReference(b.dataset.createRef);
       if(b.dataset.editRef)return editReference(tool,asset(b.dataset.editRef));
       if(b.hasAttribute('data-clean'))return privacy(jobs.find(j=>j.id===b.dataset.clean));
-      if(b.dataset.attach)return run(async()=>{
-        const kind=b.dataset.attach;
-        const j=jobs.find(x=>x.id===b.dataset.id);
-        const blob=await mac('Movie',j.id);
-        if(blob.size>20*1024**2)throw Error('Image de plus de 20 Mo. Réduis-la avant import.');
-        const a=await mac('Add','',blob,{kind,name:j.name+' · '+new Date(j.at).toLocaleString('fr-FR')});
-        assets.unshift(a);
-        if(active()){
-          if(!imageMode())current=null;
-          tool='video';toggle(a);await save();
-          toast('Référence ajoutée à '+(current?.name||'Muse Video 2')+'.');
-        }
-      });
+      if(b.dataset.attach)return attachGenerated(jobs.find(j=>j.id===b.dataset.id),b.dataset.attach);
       if(select)return toggle(asset(select));
       if(remove&&confirm('Supprimer ce fichier du Mac pour ce profil ?'))return run(async()=>{
         await save();

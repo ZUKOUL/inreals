@@ -464,3 +464,20 @@
  .ws-app .lib .lib-pair{width:100%}
  .ws-app .lib .lib-pair>*{flex:1 0 auto}
 }
+
+/* Références de la galerie */
+.mu-gallery:has(.mu-source){align-content:start;gap:14px;grid-template-columns:minmax(0,1fr)}
+.ws-app .mu .mu-source{display:flex;justify-self:center;padding:4px;border:1px solid var(--ui-line);background:var(--ui-lift);border-radius:99px}
+.ws-app .mu .mu-source button{padding:8px 12px;border-radius:99px;color:var(--ui-muted);font-size:12px}
+.ws-app .mu .mu-source [aria-pressed=true]{background:var(--ui-text);color:var(--ui-panel)}
+.ws-app .mu button.mu-use{display:grid;position:relative;padding:0;overflow:hidden;border-radius:16px;background:var(--ui-panel);width:100%}
+.mu-use img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}
+.mu-use span{position:absolute;bottom:9px;left:8px;display:flex;align-items:center;gap:4px;background:#111b;color:white;border-radius:99px;padding:6px 9px;font-size:12px}
+.mu-use:hover,.mu-use:focus-visible{outline:2px solid var(--ui-key)}
+.mu-drag-preview{position:fixed;left:0;top:0;width:72px;height:92px;object-fit:cover;pointer-events:none;border:2px solid white;border-radius:12px}
+.mu [data-dropping]{position:relative;isolation:isolate}
+.mu [data-dropping]::after{content:attr(data-dropping);position:absolute;inset:0;z-index:5;pointer-events:none;display:grid;place-items:center;border:1px solid var(--ui-key);border-radius:11px;background:color-mix(in srgb,var(--ui-panel) 65%,#ad89fd45);backdrop-filter:blur(5px);color:var(--ui-text);font-size:13px;font-weight:600}
+@media(prefers-reduced-motion:no-preference){
+ .mu [data-dropping]::after{animation:mu-reveal-drop .16s ease-out}
+ @keyframes mu-reveal-drop{from{opacity:0;transform:scale(.97)}}
+}
