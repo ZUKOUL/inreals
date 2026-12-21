@@ -97,7 +97,6 @@
 @media(max-width:760px){.ws-app .tr-nav{flex-wrap:nowrap;justify-content:flex-start}}
 
 /* Navigation, profil et raccourcis */
-.ws-app[data-sidebar] .ac-side{--nav-glow:#c4cbd68c}
 [data-theme=light] .ws-app[data-sidebar] .ac-side{--side-bg:#f6f7f9}
 .ws-app .ac-side button.ac-owner{
  margin:4px 0 0;width:100%;min-height:38px;flex:none;
@@ -114,10 +113,7 @@
 .ws-app .ac-side :is(.ac-local button,.ws-nav-item,summary,.ac-pref,.ac-owner,.ac-pins button) .ws-icon{width:17px;height:17px;flex:none}
 .ws-app .ac-side .ac-local>button[data-launch=home]{margin-top:12px;color:var(--side-muted)}
 .ws-app .ac-side :is(.ws-nav-item[aria-current=page],.ac-local button[aria-pressed=true],.ac-pins button[aria-pressed=true],.ac-owner[aria-current=page]){
- background:radial-gradient(ellipse 42% 60% at 50% 115%,var(--nav-glow),transparent 80%),var(--side-raised);box-shadow:var(--side-rim)
-}
-.ws-app :is(.tr-nav,.mu-left nav,.fn-toggle,.lib-nav,.cr-tabs) :is(button[aria-pressed=true],button.is-active){
- background:radial-gradient(ellipse 66% 70% at 50% 108%,#9a9ea4,#5a5e6440 48%,transparent 80%),var(--ui-lift)
+ background:var(--ui-lift);box-shadow:var(--ui-shadow)
 }
 @media(min-width:901px){
  .ws-app[data-compact] .ac-side :is(.ac-pins,.ac-owner [data-ac-label],.ac-owner .ws-icon){display:none}
@@ -137,3 +133,15 @@
  }
 }
 .ws-app .mu .mu-toolbar select{padding-left:10px}
+
+/* Le relief violet est réservé aux commandes de génération. */
+.ws-app .ws-content .mu button.mu-primary:is([data-mu=review],[data-mu=photo],[data-mu=other]){
+ color:#fff;
+ background:linear-gradient(180deg,#928af7 0%,#7067e4 31%,#635bd9 76%,#5a52ce 100%);
+ border:1px solid #aaa5ff;
+ box-shadow:inset 0 3px 8px #fff5,inset 0 0 5px #dedaff55,0 0 6px #948aff55,0 8px 20px -5px #7166ef85;
+ text-shadow:0 1px 2px #30278955
+}
+.ws-app .ws-content .mu button.mu-primary[data-mu]:enabled:hover{filter:brightness(1.06)}
+.ws-app .ws-content .mu button.mu-primary[data-mu]:enabled:active{filter:brightness(.93)}
+.ws-app .ws-content .mu button.mu-primary[data-mu]:disabled{box-shadow:none}
