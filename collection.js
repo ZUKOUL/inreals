@@ -74,7 +74,32 @@ window.shopwayCollection=function({api,report,esc,icon,showModal,closeModal,stat
       </button>`;
     }).join('');
   }
+  function gridOverview(videos,available){
+    const overview=el('[data-overview]');
+    if(funnel){overview.innerHTML='';return;}
+    const empty=!videos.length&&!available.length;
+    const cards=steps.map(([goal,name,formats,,art])=>{
+      const count=videos.filter(v=>v.goal===goal).length;
+      return `<button type="button" class="lib-goal" ${empty?`data-lib="import" data-goal="${goal}"`:`data-level="${goal}" aria-pressed="${activeGoal===goal}"`}>
+        <strong>${name}</strong><span>${formats}</span>
+        ${empty?`<img alt="" src="/public/assets/tunnel/${art}.webp"><span>${icon('plus')} Importer</span>`:`<small>${count}</small>`}
+      </button>`;
+    }).join('');
+    overview.innerHTML=`<div class="lib-goals" data-empty-grid="${empty}">${cards}</div>
+      ${empty?'':`<div class="fn-line"><button data-level="all" aria-pressed="${activeGoal==='all'}">Toutes <span>${videos.length}</span></button>
+      <button data-level="" aria-pressed="${activeGoal===''}">À trier <span>${videos.filter(v=>!v.goal).length}</span></button></div>`}`;
+    const captures=el('[data-suggestions]');
+    const pending=available.filter(c=>(activeGoal==='all'||c.goal===activeGoal)&&c.title.toLowerCase().includes(term.toLowerCase()));
+    captures.innerHTML=pending.length?`<h3>Captures à ajouter</h3><div class="lib-grid">${pending.map(c=>`
+      <article><button type="button" data-lib="transfer" data-id="${esc(c.stamp)}">
+        <strong>${byGoal.get(c.goal)?.[1]||'À trier'}</strong>
+        <div class="lib-cover">${icon('play')}${c.image?`<img loading="lazy" referrerpolicy="no-referrer" alt="" src="${esc(c.image)}">`:''}</div>
+        <small>${esc(c.title)}</small><span>${icon('plus')} Ajouter</span>
+      </button></article>`).join('')}</div>`:'';
+    captures.querySelectorAll('img').forEach(img=>img.onerror=()=>img.remove());
+  }
   function drawTunnel(videos,available){
+    gridOverview(videos,available);
     const side=el('[data-levels]'), info=el('[data-stage-info]');
     if(!side)return;
     el('.lib-nav [data-lib=library]').textContent='Collection · '+videos.length;
@@ -99,7 +124,7 @@ window.shopwayCollection=function({api,report,esc,icon,showModal,closeModal,stat
     else empty.innerHTML='';
     el('[data-results]').hidden=!videos.length;
     el('.lib-filters').hidden=funnel&&activeGoal!=='all'&&!currentCount;
-    if(!funnel&&!videos.length)el('.lib-import').open=true;
+    if(funnel)el('[data-suggestions]').innerHTML='';
   }
   function chooseLevel(goal){
     activeGoal=goal; selected.clear();list();
@@ -294,12 +319,12 @@ window.shopwayCollection=function({api,report,esc,icon,showModal,closeModal,stat
     return `<section class="lib" data-collection data-layout="${funnel?'tunnel':'grid'}">
       ${toolbar()}
       <label class="tr-find lib-find">${icon('search')}<input type="search" data-find aria-label="Rechercher dans les vidéos" placeholder="Rechercher une vidéo, un sujet, des paroles…" value="${esc(term)}"></label>
-      <details class="lib-import" ${all.length||funnel?'':'open'}><summary>Importer plusieurs liens</summary>
+      <details class="lib-import"><summary>Importer plusieurs liens</summary>
       <textarea data-links placeholder="Un lien par ligne · 100 vidéos maximum" aria-label="Liens des vidéos"></textarea>
-      <select aria-label="Objectif des vidéos importées" data-batch-goal>${choices(funnel?activeGoal:'')}</select>
-      ${btn('batch','Ajouter à la collection','lib-primary')}<span role="alert"></span></details>
+      <div class="lib-pair"><select aria-label="Objectif des vidéos importées" data-batch-goal>${choices(funnel?activeGoal:'')}</select>
+      ${btn('batch','Ajouter à la collection','lib-primary')}</div><span role="alert"></span></details>
       <div class="fn-phone" hidden></div>
-      <div class="fn-body">
+      <div data-overview></div><div class="fn-body">
       <div data-levels role="group" aria-label="Étapes du tunnel"></div>
       <div class="fn-right">
       <div data-stage-info></div>
@@ -309,7 +334,7 @@ window.shopwayCollection=function({api,report,esc,icon,showModal,closeModal,stat
       ${filter('kind','Formats',all.map(i=>i.format),kind)}${filter('theme','Thèmes',all.map(i=>i.theme),theme)}
       <select aria-label="Durée" data-filter="length">${option('','Durée',length)+option('short','Moins de 30 s',length)+option('med','30 à 60 s',length)+option('long','Plus de 60 s',length)}</select>
       <select aria-label="Trier par" data-filter="sort">${option('date','Ajouts récents',sort)+option('views','Plus vues',sort)+option('duration','Plus courtes',sort)}</select></div>
-      <div class="lib-select" data-bar></div><div class="lib-grid" data-library></div></div></div></div></section>`;
+      <div class="lib-select" data-bar></div><div class="lib-grid" data-library></div></div><div data-suggestions></div></div></div></section>`;
   }
   function bar(){
     const node=el('[data-bar]');
@@ -325,14 +350,15 @@ window.shopwayCollection=function({api,report,esc,icon,showModal,closeModal,stat
     if(!node)return;
     const {videos,available}=collectionData();
     drawTunnel(videos,available);
-    const all=videos.filter(p=>(!funnel||activeGoal==='all'||activeGoal===p.goal)&&(!term||matches?.includes(p.id)||[p.theme,p.format,p.recit].join(' ').toLowerCase().includes(term.toLowerCase()))&&(!theme||theme===p.theme)&&(!kind||kind===p.format)&&(!length||p.duration&&(length==='short'?p.duration<30:length==='med'?p.duration>=30&&p.duration<=60:p.duration>60)));
+    const all=videos.filter(p=>(activeGoal==='all'||activeGoal===p.goal)&&(!term||matches?.includes(p.id)||[p.theme,p.format,p.recit].join(' ').toLowerCase().includes(term.toLowerCase()))&&(!theme||theme===p.theme)&&(!kind||kind===p.format)&&(!length||p.duration&&(length==='short'?p.duration<30:length==='med'?p.duration>=30&&p.duration<=60:p.duration>60)));
     if(sort==='views')all.sort((a,b)=>(b.views??-1)-(a.views??-1));
     if(sort==='duration')all.sort((a,b)=>(a.duration??Infinity)-(b.duration??Infinity));
     const visible=new Set(all.map(p=>p.id));
     for(const id of selected)if(!visible.has(id))selected.delete(id);
     node.innerHTML=all.map(p=>`<article data-drag="${p.id}" draggable="${funnel}"><label><input type="checkbox" data-pick="${p.id}" aria-label="Sélectionner ${esc(p.title)}" ${selected.has(p.id)?'checked':''}></label>
-      <button data-lib="item" data-id="${p.id}" type="button"><div class="lib-cover">${icon('folder')}${p.frame?'<img alt="" data-frame="'+p.id+'">':p.cover?'<img loading="lazy" alt="" referrerpolicy="no-referrer" src="'+esc(p.cover)+'">':''}<span>${esc(p.format||p.platform)}</span></div>
-      <small>${esc(label(p))}</small><strong>${esc(p.title)}</strong><small>${esc([p.theme,p.recit,stage(p.state?p:null)].filter(Boolean).join(' · '))}</small></button>${picker(p)}</article>`).join('')||
+      ${funnel?'':picker(p)}
+      <button data-lib="item" data-id="${p.id}" type="button">${!funnel&&p.format?`<small class="lib-format">${esc(p.format)}</small>`:''}<div class="lib-cover">${icon('folder')}${p.frame?'<img alt="" data-frame="'+p.id+'">':p.cover?'<img loading="lazy" alt="" referrerpolicy="no-referrer" src="'+esc(p.cover)+'">':''}<span>${esc(funnel?p.format||p.platform:p.platform||'Vidéo')}</span></div>
+      <small>${esc(label(p))}</small><strong>${esc(p.title)}</strong><small>${esc([p.theme,p.recit,stage(p.state?p:null)].filter(Boolean).join(' · '))}</small></button>${funnel?picker(p):''}</article>`).join('')||
       (funnel&&activeGoal!=='all'&&!videos.some(p=>p.goal===activeGoal)?
       `<div class="fn-empty"><div class="fn-stack">${icon('play')}</div><h3>${activeGoal?'Aucune vidéo à cet étage':'Tout est classé'}</h3>
       ${activeGoal?btn('pick-goal','Choisir dans la collection','lib-primary'):btn('show-all','Voir toutes les vidéos','lib-primary')}${activeGoal?btn('import','Importer un lien'):''}</div>`:
@@ -463,7 +489,7 @@ window.shopwayCollection=function({api,report,esc,icon,showModal,closeModal,stat
         history.replaceState(history.state,'',dest);
         el('[data-collection]').dataset.layout=k;
         el('.fn-toggle').querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));
-        el('.lib-import').open=!funnel&&!items().length;
+        el('.lib-import').open=false;
         el('.fn-phone').hidden=true;
         list();return;
       }
@@ -472,7 +498,7 @@ window.shopwayCollection=function({api,report,esc,icon,showModal,closeModal,stat
       if(k==='import'){
         const box=el('.lib-import');
         box.open=true;
-        el('[data-batch-goal]').value=funnel&&activeGoal!=='all'?activeGoal:'';
+        el('[data-batch-goal]').value=b.dataset.goal??(activeGoal==='all'?'':activeGoal);
         el('[data-links]').focus();
         box.scrollIntoView({block:'nearest'});
         return;
@@ -493,7 +519,7 @@ window.shopwayCollection=function({api,report,esc,icon,showModal,closeModal,stat
         await refresh(false);
         if(who!==avatar()||!b.isConnected)return;
         el('.fn-phone').hidden=true;
-        activeGoal=items().find(p=>p.id===source)?.goal||'';
+        activeGoal=funnel?(items().find(p=>p.id===source)?.goal||''):'all';
         list();toast('Vidéo ajoutée à la collection');return;
       }
       if(k==='resume'){network='';pump();return;}
@@ -546,7 +572,7 @@ window.shopwayCollection=function({api,report,esc,icon,showModal,closeModal,stat
         if(!urls.length||urls.length>100)throw Error('Colle entre 1 et 100 liens.');
         const goal=el('[data-batch-goal]').value;
         const r=await add({avatar:avatar(),urls,...(goal?{goal}:{})});
-        if(funnel&&r.ids.length)activeGoal=goal||'all';
+        if(r.ids.length)activeGoal=funnel?goal||'all':'all';
         area.value=r.errors.join('\n');
         area.closest('details').open=!!r.errors.length;
         area.parentNode.querySelector('span').textContent=r.errors.length?'Liens non reconnus ci-dessus.':'';
