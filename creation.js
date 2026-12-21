@@ -31,7 +31,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     const dialog=find('dialog'),shell=find('.mu-shell');
     const active=()=>root.isConnected;
     let tool='video',d=empty(),assets=[],jobs=[],scenes=[],connected=false,ready=false,loading=true,error='',busy=false;
-    let search='',filter='all',timer,saveTimer,dirty=false,openOutput=false;
+    let search='',filter='all',timer,saveTimer,dirty=false;
     const urls=new Map(),fetching=new Map(),movies=new Map();
     const mac=(op,id='',data={},extra={})=>library.mac('muse'+op,who,id,data,extra);
     const asset=k=>assets.find(a=>a.id===k);
@@ -155,7 +155,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     const imageMode=()=>current?.category==='image'&&tool!=='voice';
     const working=()=>imageMode()?photo:d;
     const visuals=()=>[photo.portrait,photo.room,...photo.images].filter(Boolean);
-    let photoOutput=false;
+
     function selectPhoto(m,draft){
       if(!m.photo)return toast('Relance le moteur de création sur le Mac pour activer le mode Image.');
       if(draft){
@@ -170,12 +170,59 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       photo.count=Math.min(photo.count,m.photo.maxOutputs);
       show('video');
     }
+    function imagePrice(res){
+      const tier=current.photo.rates?.[res.toLowerCase()];
+      return tier??(res===current.resolution?current.rate:null);
+    }
+    function outputSummary(){
+      if(!imageMode())return d.ratio+'  |  720p  |  '+d.duration+' s';
+      const size=current.photo.pixels?.find(s=>s.aspect_ratio===photo.ratio)?.pixels?.[photo.resolution];
+      return [photo.ratio,photo.resolution.toUpperCase(),size?.replace('x',' × ')].filter(Boolean).join('  |  ');
+    }
+    function outputPrice(){
+      if(!imageMode())return '≈ '+price(d);
+      const unit=imagePrice(photo.resolution);
+      return unit==null?'Tarif variable':'≈ '+amount(unit*photo.count);
+    }
+    function outputDetails(){
+      if(!imageMode())return '720p · '+d.duration+' s';
+      const unit=imagePrice(photo.resolution);
+      if(unit==null)return `<a href="https://argolink.io/fr/models/${esc(current.id)}" target="_blank" rel="noreferrer">Vérifier le tarif ArgoLink ↗</a>`;
+      const same=current.photo.resolutions.filter(r=>imagePrice(r)===unit);
+      return (same.length>1?'Même tarif en '+esc(same.map(r=>r.toUpperCase()).join(' et '))+'<br>':'')+photo.count+' × '+amount(unit);
+    }
+    function outputPanel(){
+      const image=imageMode();
+      const fields=image?`<label>Format<select data-field="photo-ratio">${options(current.ratios,photo.ratio)}</select></label>
+        <label>Résolution · prix unitaire<select data-field="photo-resolution">${current.photo.resolutions.map(r=>{
+          const unit=imagePrice(r);
+          return `<option value="${esc(r)}" ${r===photo.resolution?'selected':''}>${esc(r.toUpperCase())} · ${unit==null?'Variable':amount(unit)}</option>`;
+        }).join('')}</select></label>`:
+        `<label>Format<select data-field="ratio">${options(['9:16','16:9','1:1','4:3','3:4','21:9'],d.ratio)}</select></label>
+        <label>Durée en secondes<select data-field="duration">${options(Array.from({length:27},(_,i)=>i+4),d.duration)}</select></label>`;
+      return `<button class="mu-row" data-mu="${image?'photo-output':'output'}" popovertarget="mu-output"><i>${sym('sliders')}</i><span><small>Sortie</small><span data-summary>${esc(outputSummary())}</span></span>${sym('chevron-right')}</button>
+      <div id="mu-output" popover role="group" aria-label="Sortie">
+        <header>Sortie<button popovertarget="mu-output" popovertargetaction="hide" aria-label="Fermer les réglages">×</button></header>
+        <div class="mu-options">${fields}</div>
+        <div aria-live="polite"><small>${outputDetails()}</small><strong>Total ${outputPrice()}</strong></div>
+      </div>`;
+    }
+    function updateOutput(){
+      find('[data-summary]').textContent=outputSummary();
+      find('#mu-output small').innerHTML=outputDetails();
+      find('#mu-output strong').textContent='Total '+outputPrice();
+      const footer=find('.mu-left footer');
+      const step=footer.querySelectorAll('.mu-step button');
+      if(!imageMode()){
+        step[0].nextSibling.textContent=d.duration+' s';
+        step[0].disabled=d.duration===4;step[1].disabled=d.duration===30;
+      }
+      if(!busy)footer.querySelector('[data-estimate]').textContent='Générer · '+outputPrice();
+    }
     function photoEditor(){
-      const m=current,{maxRefs,maxOutputs,resolutions,rates,pixels}=m.photo;
+      const m=current,{maxRefs,maxOutputs}=m.photo;
       const refs=visuals(),over=refs.length>maxRefs;
-      const size=pixels?.find(s=>s.aspect_ratio===photo.ratio)?.pixels[photo.resolution];
-      const unit=rates[photo.resolution]??(photo.resolution===m.resolution?m.rate:null);
-      const rate=unit!=null?'≈ '+amount(unit*photo.count):'tarif variable';
+      const rate=outputPrice();
       const cover=refs.map(asset).find(Boolean);
       return `<button data-mu="models" class="mu-row mu-mode mu-create-image"><i>${cover?thumb(cover):sym('media')}</i><b>Créer une image</b>${sym('chevron-right')}</button>
       ${meta()}
@@ -199,12 +246,9 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         </div>
       </div>
       ${over?`<p role="alert">Ce modèle accepte ${maxRefs} références, personnage et décor compris. Retire les références en trop.</p>`:''}
-      <button class="mu-row" data-mu="photo-output" aria-expanded="${photoOutput}"><i>${sym('sliders')}</i><span><small>Sortie</small>${photo.ratio} &nbsp;|&nbsp; ${esc(photo.resolution.toUpperCase())}${size?' · '+esc(size.replace('x',' × ')):''}</span>${sym(photoOutput?'chevron-down':'chevron-right')}</button>
-      ${photoOutput?`<div class="mu-options"><label>Format<select data-field="photo-ratio">${options(m.ratios,photo.ratio)}</select></label>
-        <label>Résolution<select data-field="photo-resolution">${options(resolutions,photo.resolution)}</select></label></div>`:''}
-      ${unit==null?`<small class="mu-caption"><a target="_blank" rel="noreferrer" href="https://argolink.io/fr/models/${esc(m.id)}">Vérifier le tarif ArgoLink ↗</a></small>`:''}
+      ${outputPanel()}
       <footer><div class="mu-step"><button data-count="-1" aria-label="Une image de moins" ${photo.count<=1?'disabled':''}>−</button>${photo.count} / ${maxOutputs}<button data-count="1" aria-label="Une image de plus" ${photo.count>=maxOutputs?'disabled':''}>+</button></div>
-      <button class="mu-primary" type="button" data-mu="photo" ${busy?'disabled':''}>${sym('play')}${busy?'Génération…':'Générer · '+rate}</button></footer>`;
+      <button class="mu-primary" type="button" data-mu="photo" ${busy?'disabled':''}>${sym('play')}<span data-estimate>${busy?'Génération…':'Générer · '+rate}</span></button></footer>`;
     }
     async function compatibleImage(file){
       if(file.type==='image/webp'){
@@ -373,10 +417,9 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           <label>Son <input data-field="sound" type="checkbox" role="switch" ${d.sound?'checked':''}></label></div>
         </div>
       </div>
-      <button class="mu-row" data-mu="output" aria-expanded="${openOutput}"><i>${sym('sliders')}</i><span><small>Sortie</small>${d.ratio} &nbsp;|&nbsp; 720p &nbsp;|&nbsp; ${d.duration} s</span>${sym(openOutput?'chevron-down':'chevron-right')}</button>
-      ${openOutput?`<div class="mu-options"><label>Format<select data-field="ratio">${options(['9:16','16:9','1:1','4:3','3:4','21:9'],d.ratio)}</select></label><label>Durée en secondes<select data-field="duration">${options(Array.from({length:27},(_,i)=>i+4),d.duration)}</select></label></div>`:''}
+      ${outputPanel()}
       <footer><div class="mu-step"><button data-mu="less" aria-label="Retirer une seconde" ${d.duration===4?'disabled':''}>−</button>${d.duration} s<button data-mu="more" aria-label="Ajouter une seconde" ${d.duration===30?'disabled':''}>+</button></div>
-      <button type="button" class="mu-primary" data-mu="review" title="Estimation en euros · BCE du 21/12/2026 · Génération payante sur ArgoLink avec le texte et les références sélectionnées" ${busy?'disabled':''}>${sym('play')}${busy?'Envoi…':'Générer · ≈ '+price(d)}</button></footer>`;
+      <button type="button" class="mu-primary" data-mu="review" title="Estimation en euros · BCE du 21/12/2026 · Génération payante sur ArgoLink avec le texte et les références sélectionnées" ${busy?'disabled':''}>${sym('play')}<span data-estimate>${busy?'Envoi…':'Générer · ≈ '+price(d)}</span></button></footer>`;
     }
     function plugins(){
       return `<div class="mu-info"><i>${mark}</i><h2>ArgoLink</h2>
@@ -1166,6 +1209,14 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           <div class="mu-gallery">${gallery()}</div>
         </div>`;
       applyLayout();
+      const output=find('#mu-output');
+      if(output)output.ontoggle=e=>{
+        if(e.newState!=='open')return;
+        const rect=find('.mu-row[popovertarget]').getBoundingClientRect();
+        const {width,height}=output.getBoundingClientRect();
+        output.style.left=Math.max(12,Math.min(rect.left,innerWidth-width-12))+'px';
+        output.style.top=Math.max(12,Math.min(rect.top>height+20?rect.top-height-8:rect.bottom+8,innerHeight-height-12))+'px';
+      };
       const box=find('#mu-layout');
       box.onbeforetoggle=e=>{
         if(e.newState!=='open')return;
@@ -1401,7 +1452,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       }
       if(el.hasAttribute('data-photo-files')||el.type==='file'&&tool==='images'&&imageMode())return addPhotos([...el.files]);
       if(el.type==='file')return upload(el.files[0]);
-      if(k==='photo-ratio'||k==='photo-resolution'){photo[k.slice(6)]=el.value;render();return;}
+      if(k==='photo-ratio'||k==='photo-resolution'){photo[k.slice(6)]=el.value;return updateOutput();}
       if(el.hasAttribute('data-folder')){folder=el.value;render();return;}
       if(el.hasAttribute('data-filter')){filter=el.value;render();return;}
       if(!k||el.tagName==='TEXTAREA')return;
@@ -1411,7 +1462,9 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       }
       if(k==='sound')d.voice=el.checked?asset(d.portrait)?.voiceId||null:null;
       d[k]=k==='duration'?Number(el.value):k==='sound'?el.checked:el.value;
-      changed();render();
+      changed();
+      if(el.closest('#mu-output'))return updateOutput();
+      render();
     };
     async function generateMuse(){
       if(!connected)return show('plugins');
@@ -1430,7 +1483,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     root.onclick=e=>{
       const control=e.target.closest('#mu-layout button');
       if(control)return changeLayout(control);
-      if(e.target.closest('.mu-layout-trigger'))return;
+      if(e.target.closest('.mu-layout-trigger,[popovertarget=mu-output],#mu-output'))return;
       const b=e.target.closest('button');
       if(!b||dialog.contains(b))return;
       if(b.dataset.source){
@@ -1458,7 +1511,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       }
       if(busy)return;
       if(mu==='photo')return generatePhoto();
-      if(mu==='photo-output'){photoOutput=!photoOutput;return render();}
+
       if(b.dataset.count){photo.count=Math.max(1,Math.min(current.photo.maxOutputs,photo.count+Number(b.dataset.count)));return render();}
       if(mu==='expand'){
         b.setAttribute('aria-pressed',String(find('.mu-editor').classList.toggle('mu-large')));
@@ -1526,7 +1579,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         };
         return dialog.showModal();
       }
-      if(mu==='output')openOutput=!openOutput;
+
       if(mu==='more'||mu==='less'){d.duration+=mu==='more'?1:-1;changed();}
       if(mu==='clear'){if(imageMode())photo.scene='';else{d.scene=d.script='';changed();}}
       render();

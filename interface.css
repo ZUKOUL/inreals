@@ -481,3 +481,12 @@
  .mu [data-dropping]::after{animation:mu-reveal-drop .16s ease-out}
  @keyframes mu-reveal-drop{from{opacity:0;transform:scale(.97)}}
 }
+
+#mu-output{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(370px,100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--ui-line);background:var(--ui-panel);color:var(--ui-text);border-radius:21px;padding:16px;box-shadow:0 12px 42px #0004}
+#mu-output header,#mu-output [aria-live]{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px;font-weight:600}
+#mu-output header button{border-radius:50%;width:29px;height:29px;font-size:19px;background:var(--ui-lift);color:inherit;padding:0}
+#mu-output .mu-options{display:grid;grid-template-columns:1fr 1.65fr;padding:0;margin:13px 0;background:none;border:0}
+#mu-output label,#mu-output small{font-size:12px;color:var(--ui-muted);min-width:0}
+#mu-output select{display:block;width:100%;min-width:0;height:37px;background-color:var(--ui-lift);border:1px solid var(--ui-line);border-radius:11px;color:var(--ui-text);font-size:13px}
+#mu-output [aria-live]{padding-top:12px;border-top:1px solid var(--ui-line);font-size:13px}
+#mu-output strong{white-space:nowrap}
