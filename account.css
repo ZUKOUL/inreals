@@ -916,3 +916,39 @@
   background: #1937cf;
   color: #fff;
 }
+
+/* Mini-apps — illustration sheets from Foreplay's public navigation. */
+.ws-app .ac-side [hidden],.ac-custom fieldset[hidden]{display:none!important}
+.ac-launch{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;flex:none;margin:0 10px 15px}
+.ac-side .ac-launch button{min-width:0;padding:4px 0;flex-direction:column;gap:4px;font-size:10px;font-weight:500;letter-spacing:-.03em;color:var(--side-muted);border-radius:11px;transition:background .2s,color .2s}
+.ac-launch span{display:none}
+.ac-launch i{width:min(35px,90%);aspect-ratio:1;background-size:auto 100%;background-repeat:no-repeat;transition:transform .22s}
+.ac-launch button:hover i{transform:translateY(-2px)}
+.ac-side .ac-launch button:hover,.ac-side .ac-local button:hover{background:var(--side-over);color:var(--side-text)}
+.ac-side :is(.ac-launch,.ac-local) button[aria-pressed=true]{background:var(--side-raised);color:var(--side-text);box-shadow:var(--side-rim)}
+.ac-local{padding:0 12px 12px;overflow:auto;flex:1}
+.ac-local strong{display:block;color:var(--side-muted);padding:10px;font-size:12px;font-weight:550}
+.ac-side .ac-local button{width:100%;margin-bottom:5px;padding:11px;border-radius:10px;transition:background .2s}
+.ac-side .ac-local button:last-child{margin-top:16px;border-top:1px solid var(--side-key);color:var(--side-muted)}
+.ws-app:is([data-mini=create],[data-mini=library],[data-mini=avatars]) .lib-nav{display:none}
+.ws-app[data-mini=tracking] .tr-mark{background:url('/public/assets/shopway/apps/spyder.png') left center/auto 100% no-repeat}
+.ws-app[data-mini=tracking] .tr-mark svg{visibility:hidden}
+.ac-custom{padding:20px;margin-bottom:20px;color:var(--ws-strong)}
+.ac-custom h2{margin:0 0 16px;font-size:18px}
+.ac-custom p{font-size:13px;color:var(--ws-default)}
+.ac-custom fieldset{margin:16px 0 0;border:none;border-top:1px solid var(--ws-border);padding:14px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:10px;min-width:0}
+.ac-custom legend{padding-right:10px;font-weight:550}
+.ac-custom label{display:flex;align-items:center;gap:9px;min-height:34px;cursor:pointer;font-size:14px}
+.ac-custom input{width:17px;height:17px;accent-color:#4177ed}
+@media(min-width:901px){
+ .ws-app[data-compact] .ac-launch{grid-template-columns:1fr;margin:0 6px 6px}
+ .ws-app[data-compact] .ac-launch span,.ws-app[data-compact] .ac-local{display:none}
+ .ws-app[data-compact] .ac-launch i{width:29px}
+}
+
+.ws-app[data-mini=library]{--app-tint:#438aff}
+.ws-app[data-mini=tracking]{--app-tint:#ff665e}
+.ws-app[data-mini=create]{--app-tint:#22b97a}
+.ws-app[data-mini=avatars]{--app-tint:#ac73ff}
+.ws-app[data-mini] .ac-local button[aria-pressed=true] .ws-icon{color:var(--app-tint)}
+[data-theme=dark] .ws-app[data-mini] .ac-side:has(.ac-local:not([hidden])){background:radial-gradient(ellipse 130% 58% at 108% 43%,color-mix(in srgb,var(--app-tint) 14%,transparent),transparent),#101013}

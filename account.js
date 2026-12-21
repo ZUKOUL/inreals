@@ -84,11 +84,77 @@ window.shopwayAccount = (() => {
     ['settings', 'Paramètres', 'Boutique'],
     ...groups.flatMap(([label, , rows]) => rows.map(([id, text]) => [id, text, label])),
   ];
+  const apps=[
+    ['home','Shopway','lens',['home']],
+    ['library','Bibliothèque','library',['library','captures','ideas','shoot','today','overview']],
+    ['tracking','Radar','spyder',['tracking','growth']],
+    ['create','Studio','briefs',['create','board','studio']],
+    ['avatars','Marque','discovery',['avatars','scenes','references']]
+  ];
+  const symbols={today:'calendar',overview:'layout',create:'spark',board:'grid',studio:'repeat',ideas:'note',shoot:'play',scenes:'media',avatars:'users',
+    tracking:'radar',growth:'stats',library:'folder',captures:'download',references:'book'};
+  let appIcon;
+  const pref='shopway.navigation.v1';
+  const defaults=['tag','stats','sales','tools'];
+  function preferences(){
+    try{
+      const data=JSON.parse(localStorage.getItem(pref));
+      if(Array.isArray(data?.groups))return data;
+    }catch{}
+    return {enabled:true,groups:defaults};
+  }
+  function navigationSettings(){
+    const panel=document.createElement('section');
+    panel.className='ws-panel ac-custom';
+    const options=preferences();
+    panel.innerHTML=`<h2>Navigation</h2>
+      <label><input type="checkbox" data-mini-mode ${options.enabled?'checked':''}>Mode mini-apps</label>
+      <p>Désactive ce mode pour retrouver toutes les rubriques dans un seul menu.</p>
+      <fieldset><legend>Rubriques de l’accueil</legend>${groups.map(([label,key])=>`<label><input type="checkbox" value="${key}" ${options.groups.includes(key)?'checked':''}>${label}</label>`).join('')}</fieldset>`;
+    const field=panel.querySelector('fieldset');
+    field.hidden=!options.enabled;
+    panel.onchange=()=>{
+      options.enabled=panel.querySelector('[data-mini-mode]').checked;
+      options.groups=Array.from(field.querySelectorAll(':checked'),n=>n.value);
+      localStorage.setItem(pref,JSON.stringify(options));
+      field.hidden=!options.enabled;
+      active('settings');
+    };
+    document.querySelector('.studio-api')?.after(panel);
+  }
+  function switchApp(event){
+    const target=event.target.closest('[data-launch]');
+    if(!target)return;
+    const id=target.dataset.launch;
+    const side=event.currentTarget;
+    const shell=side.closest('.ws-app');
+    if(shell.hasAttribute('data-compact')&&side.querySelector('.ac-collapse').offsetWidth)side.querySelector('.ac-collapse').click();
+    side.querySelector(`#ac-menu [data-nav="${id}"],#ac-menu [data-studio-to="${id}"]`)?.click();
+  }
+  function applyMode(side,dest){
+    const options=preferences();
+    const app=apps.find(a=>a[3].includes(dest))||apps[0];
+    const focused=options.enabled&&app!==apps[0];
+    side.closest('.ws-app').dataset.mini=options.enabled?app[0]:'off';
+    side.querySelector('.ac-launch').hidden=!options.enabled;
+    for(const node of side.querySelectorAll('.ac-launch button'))node.setAttribute('aria-pressed',String(node.dataset.launch===app[0]));
+    for(const group of side.querySelectorAll('[data-section]'))group.hidden=options.enabled&&!options.groups.includes(group.dataset.section);
+    side.querySelector('.ac-section').hidden=options.enabled;
+    const menu=side.querySelector('.ac-local');
+    menu.hidden=!focused;
+    if(focused)menu.innerHTML=`<strong>${app[1]}</strong>${app[3].map(id=>{
+      const label=({library:'Collection et tunnel',avatars:'Identité de marque',ideas:'Idées à réaliser',tracking:'Concurrents'})[id]||links.find(r=>r[0]===id)[1];
+      return `<button type="button" data-launch="${id}" aria-pressed="${dest===id}">${appIcon(symbols[id])}${label}</button>`;
+    }).join('')}<button type="button" data-launch="home">← Accueil Shopway</button>`;
+    side.querySelector('#ac-menu').hidden=focused;
+    side.addEventListener('click',switchApp);
+  }
   function sidebar(icon) {
+    appIcon=icon;
     const sections = groups.map(
       ([label, symbol, rows]) => `
       ${symbol === 'tag' ? '<span class="ac-section">Commerce</span>' : ''}
-      <details name="shopway-navigation">
+      <details data-section="${symbol}" name="shopway-navigation">
         <summary aria-label="${label}">${icon(symbol)}<span>${label}</span>${icon('chevron-down', 'ac-caret')}</summary>
         <div>${rows.map(item).join('')}</div>
       </details>`
@@ -99,7 +165,9 @@ window.shopwayAccount = (() => {
       <button type="button" class="ac-collapse" aria-label="Réduire le menu" aria-controls="ac-menu" aria-expanded="true">${icon('panel')}</button>
       <button type="button" class="ws-icon-button ws-drawer-close" data-action="close-drawer" aria-label="Fermer le menu">${icon('panel')}</button>
     </div>
+    <div class="ac-launch" role="group" aria-label="Mini-apps">${apps.map(([id,label,image])=>`<button type="button" data-launch="${id}" aria-label="${label}" title="${label}"><i style="background-image:url('/public/assets/shopway/apps/${image}.png')"></i><span>${label}</span></button>`).join('')}</div>
     <button type="button" class="ac-search" data-ac-search aria-label="Rechercher dans Shopway">${icon('search')}<span>Rechercher</span><kbd>⌘K</kbd></button>
+    <nav class="ac-local" aria-label="Dans cette application" hidden></nav>
     <nav class="ws-nav" id="ac-menu">
       <button type="button" class="ws-nav-item" data-nav="home" aria-label="Accueil">${icon('home')}<span>Accueil</span></button>
       ${sections.join('')}
@@ -146,6 +214,7 @@ window.shopwayAccount = (() => {
     side.addEventListener('toggle', revealGroup, true);
     side.addEventListener('transitionend', revealGroup);
     const dest = page === 'studio' && studio.includes(tab) ? tab : page;
+    applyMode(side,dest);
     for (const node of side.querySelectorAll('.ws-nav-item')) {
       const selected = (node.dataset.nav || node.dataset.studioTo) === dest;
       node.classList.toggle('is-active', selected);
@@ -170,9 +239,10 @@ window.shopwayAccount = (() => {
         board: 'créer du contenu dupliquer duplication refaire contenu prompt',
         create: 'muse vidéo ia argolink voix chambre générer',
         studio: 'traduire traduction transcription transcrire script',
-        tracking: 'veille concurrence influenceurs spyder',
+        tracking: 'radar veille concurrence influenceurs spyder',
         today: 'calendrier planning',
-        library: 'bibliothèque vidéos',
+        avatars: 'marque branding identité',
+        library: 'tunnel découvrir inspirations bibliothèque vidéos',
         account: 'nom photo identifiant',
       };
       const found = links.filter((row) => norm(row.join(' ') + ' ' + (aliases[row[0]] || '')).includes(q));
@@ -428,5 +498,5 @@ window.shopwayAccount = (() => {
     }
     return { account, home, mount, sync };
   }
-  return { sidebar, active, search, create };
+  return { sidebar, active, search, create, navigationSettings };
 })();

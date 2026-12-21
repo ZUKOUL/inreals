@@ -380,7 +380,7 @@
     if (localCreator) window.shopwayAccount.active(app.page, creatorUI.tab());
     $('.ws-app')?.classList.add('is-drawer-open');
     $('.ws-menu-button')?.setAttribute('aria-expanded', 'true');
-    const current = $('.ws-sidebar .ws-nav-item[aria-current="page"]');
+    const current = $('.ac-local:not([hidden]) [aria-pressed=true]') || $('.ws-sidebar details:not([hidden]) .ws-nav-item[aria-current="page"], .ws-sidebar #ac-menu:not([hidden]) > [aria-current="page"]');
     (current?.closest('details') || current)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     (current || $('.ws-drawer-close'))?.focus({ preventScroll: true });
   }

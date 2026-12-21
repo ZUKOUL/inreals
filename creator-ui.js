@@ -113,7 +113,7 @@ window.shopwayCreator = function ({
     const a = profile();
     return (
       pageTitle(
-        'Profils de création',
+        document.querySelector('.ws-app').dataset.mini==='avatars'?'Identité de marque':'Profils de création',
         'Identité, audience et mémoire éditoriale.',
         button('Ajouter un avatar', 'new-avatar', '', false, 'plus')
       ) +
@@ -748,7 +748,8 @@ window.shopwayCreator = function ({
           .join('')}</details>`
       : '';
     if(library.mode==='create')return creation.page();
-    return '<div class="st-head"><h1>Content Studio</h1>'+(library.mode==='captures'?'':tabs())+'</div>'+library.header()+(library.mode==='captures'?inbox.page():library.mode==='board'?board.page():['ideas','shoot'].includes(library.mode)?editorial.page():result?output()+history:library.mode!=='new'?library.content():
+    const heading=({library:'Bibliothèque',avatars:'Marque',create:'Studio'})[document.querySelector('.ws-app').dataset.mini]||'Content Studio';
+    return '<div class="st-head"><h1>'+heading+'</h1>'+(library.mode==='captures'?'':tabs())+'</div>'+library.header()+(library.mode==='captures'?inbox.page():library.mode==='board'?board.page():['ideas','shoot'].includes(library.mode)?editorial.page():result?output()+history:library.mode!=='new'?library.content():
       studioForm(current,refs)+'<div class="st-archive"><details><summary>Historique · '+runs.length+'</summary>'+history+'</details>'+ledger+'</div>');
   }
 
@@ -788,6 +789,7 @@ window.shopwayCreator = function ({
   const stop = () => clearTimeout(timer);
   function draw() {
     if (!pages[app.page]) return;
+    if(app.page==='studio')window.shopwayAccount.active(app.page,library.mode);
     setContent('<div class="cr-page">' + pages[app.page]() + '</div>');
     personal.mount();
     desk.mount();
@@ -1156,6 +1158,7 @@ window.shopwayCreator = function ({
     const box=document.createElement('section');
     box.className='ws-panel studio-api';
     document.querySelector('#ws-content .ws-page-heading')?.after(box);
+    window.shopwayAccount.navigationSettings();
     async function refresh(op='State'){
       box.innerHTML='<span role="status">Vérification ArgoLink…</span>';
       try{

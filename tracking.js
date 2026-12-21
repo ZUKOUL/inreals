@@ -151,7 +151,7 @@ window.shopwayTracking = function ({
     const all = choices();
     const meta = brand(c?.id);
     return `<section class="tr-root">
-      <div class="tr-head"><div class="tr-id"><span class="tr-mark">${icon('radar')}</span><h1>Tracking</h1></div>${tabs()}
+      <div class="tr-head"><div class="tr-id"><span class="tr-mark">${icon('radar')}</span><h1>${document.querySelector('.ws-app').dataset.mini==='tracking'?'Radar':'Tracking'}</h1></div>${tabs()}
        <div class="tr-actions">${btn('brand', icon('plus') + 'Concurrent', '', 'tr-btn')}${btn('add', icon('plus') + (u.tab === 'ad' ? 'Publicité' : 'Contenu'), '', 'tr-btn tr-dark')}</div></div>
       ${
         all.length
