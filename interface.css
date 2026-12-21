@@ -137,15 +137,16 @@
 /* Le relief violet est réservé aux commandes de génération. */
 .ws-app .ws-content .mu button.mu-primary:is([data-mu=review],[data-mu=photo],[data-mu=other]){
  color:#fff;
- background:linear-gradient(180deg,#928af7 0%,#7067e4 31%,#635bd9 76%,#5a52ce 100%);
- border:1px solid #aaa5ff;
- box-shadow:inset 0 3px 8px #fff5,inset 0 0 5px #dedaff55,0 0 6px #948aff55,0 8px 20px -5px #7166ef85;
- text-shadow:0 1px 2px #30278955
+ background:linear-gradient(#7561f5 45%,#7967f6 63%,#856ff6) padding-box,
+            linear-gradient(155deg,#8c79fd,#ae9aff 46%,#9480fa) border-box;
+ border:2px solid transparent;border-radius:999px;
+ box-shadow:inset 0 1px 0 #ffffff12,inset 0 -1px 0 #ffffff1a;
+ text-shadow:none
 }
 .ws-app .ws-content .mu button.mu-primary[data-mu]:disabled{box-shadow:none}
 .ws-app .ws-content .mu button.mu-primary[data-mu]:enabled:is(:hover,:active){
  background:linear-gradient(#5445b2,#3a2d94 65%,#30247d);color:white;border-color:#8274dc;
- box-shadow:inset 0 2px 6px #fff3,0 4px 14px -5px #6256dc88;filter:none
+ box-shadow:inset 0 1px 1px #ffffff24;filter:none
 }
 .ws-app .ws-content .mu button.mu-primary[data-mu]:enabled:active{filter:brightness(.78)}
 .ws-app .mu dialog.mu-dialog{
