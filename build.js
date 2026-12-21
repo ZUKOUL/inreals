@@ -36,6 +36,8 @@ const files = [
   'board.js',
   'editorial.js',
   'editorial.css',
+  'creation.css',
+  'creation.js',
   'creator-ui.js',
   'creator.css'
 ];

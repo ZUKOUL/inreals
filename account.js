@@ -15,6 +15,7 @@ window.shopwayAccount = (() => {
       'Création de contenu',
       'media',
       [
+        ['create', 'Création IA'],
         ['board', 'Tableau IA'],
         ['studio', 'Adapter une vidéo'],
         ['library', 'Collection'],
@@ -74,7 +75,7 @@ window.shopwayAccount = (() => {
       ],
     ],
   ];
-  const studio = ['captures', 'board', 'library', 'ideas', 'shoot', 'scenes'];
+  const studio = ['create', 'captures', 'board', 'library', 'ideas', 'shoot', 'scenes'];
   const attr = (id) => (studio.includes(id) ? `data-studio-to="${id}"` : `data-nav="${id}"`);
   const item = ([id, text]) =>
     `<button type="button" class="ws-nav-item" ${attr(id)}><span>${text}</span>${id === 'today' ? '<small class="ac-count" hidden></small>' : ''}</button>`;
@@ -167,6 +168,7 @@ window.shopwayAccount = (() => {
       const q = norm(field.value).trim();
       const aliases = {
         board: 'créer du contenu dupliquer duplication refaire contenu prompt',
+        create: 'muse vidéo ia argolink voix chambre générer',
         studio: 'traduire traduction transcription transcrire script',
         tracking: 'veille concurrence influenceurs spyder',
         today: 'calendrier planning',

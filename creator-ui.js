@@ -747,7 +747,7 @@ window.shopwayCreator = function ({
           )
           .join('')}</details>`
       : '';
-    return '<div class="st-head"><h1>Content Studio</h1>'+(library.mode==='captures'?'':tabs())+'</div>'+library.header()+(library.mode==='captures'?inbox.page():library.mode==='board'?board.page():['ideas','shoot'].includes(library.mode)?editorial.page():result?output()+history:library.mode!=='new'?library.content():
+    return '<div class="st-head"><h1>Content Studio</h1>'+(library.mode==='captures'?'':tabs())+'</div>'+library.header()+(library.mode==='create'?creation.page():library.mode==='captures'?inbox.page():library.mode==='board'?board.page():['ideas','shoot'].includes(library.mode)?editorial.page():result?output()+history:library.mode!=='new'?library.content():
       studioForm(current,refs)+'<div class="st-archive"><details><summary>Historique · '+runs.length+'</summary>'+history+'</details>'+ledger+'</div>');
   }
 
@@ -756,6 +756,7 @@ window.shopwayCreator = function ({
     refresh:async()=>{data=await api('state');if(app.page==='today'&&!document.querySelector('.cr-form,[data-draft]'))draw();},
     goTasks:(day,ids)=>{desk.showDay(day,selected,ids);navigate('today');}
   });
+  const creation=window.shopwayCreation({library,profile,icon,esc,toast});
   const tracking=window.shopwayTracking({onBoard:ids=>board.fromTracking(ids),library,api,esc,icon,app,toast,showModal,closeModal,tabs,draw,
     state:()=>data, avatar:()=>selected,refresh:()=>render(app.routeToken,true),
     calendar:month=>{desk.showContent(month);navigate('today');},
@@ -792,6 +793,7 @@ window.shopwayCreator = function ({
     tracking.mount();
     if(app.page==='studio'){wireStudio();editorial.mount();board.mount();inbox.mount();}
     library.mount();
+    creation.mount();
   }
   async function render(token = app.routeToken, quiet = false) {
     stop();
@@ -844,7 +846,7 @@ window.shopwayCreator = function ({
     );
   }
   function choose(key) {
-    library.reset(app.page==='studio' && key!==selected?library.mode:'new');
+    library.reset(app.page==='studio' && (key!==selected||library.mode==='create')?library.mode:'new');
     selected = key;
     sessionStorage.setItem('shopway-active-profile',key);
     sourceId = runId = '';
@@ -1150,6 +1152,6 @@ window.shopwayCreator = function ({
     personal.sync();
   }
   return { render, sidebar, tab:()=>library.mode,openTab:k=>{
-    if(['board','new','library','ideas','shoot','scenes','captures'].includes(k))library.reset(k,'',false);
-  },stop:()=>{ stop();desk.unmount();document.querySelector('.tr-scope')?.remove(); } };
+    if(['create','board','new','library','ideas','shoot','scenes','captures'].includes(k))library.reset(k,'',false);
+  },stop:()=>{ creation.stop();stop();desk.unmount();document.querySelector('.tr-scope')?.remove(); } };
 };
