@@ -219,7 +219,9 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     }
     async function addPhotos(files){
       if(!files.length||busy||!ready||dialog.open)return;
-      if(visuals().length+files.length>current.photo.maxRefs)return toast('Maximum de '+current.photo.maxRefs+' références avec ce modèle.');
+      const state=working(),video=state===d;
+      const limit=video?18:current.photo.maxRefs;
+      if((video?d.images.length:visuals().length)+files.length>limit)return toast('Maximum de '+limit+' références avec ce modèle.');
       await run(async()=>{
         for(let file of files){
           if(!active())return;
@@ -227,7 +229,9 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           const name=file.name.slice(0,120);
           file=await compatibleImage(file);
           const a=await mac('Add','',file,{kind:'images',name});
-          assets.unshift(a);photo.images.push(a.id);
+          if(!active())return;
+          assets.unshift(a);state.images.push(a.id);
+          if(video)changed();
         }
       });
     }
@@ -666,7 +670,24 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       if(e.target!==scene()||e.isComposing)return;
       if(['deleteContentBackward','deleteContentForward'].includes(e.inputType)&&removeChip(e.target,e.inputType==='deleteContentBackward'))e.preventDefault();
     };
-    root.onpaste=e=>{
+    root.onpaste=async e=>{
+      const pictures=Array.from(e.clipboardData?.files||[]).filter(f=>f.type.startsWith('image/'));
+      if(pictures.length&&e.target.matches('[data-field="scene"],[data-field="other"]')){
+        e.preventDefault();
+        if(current&&!imageMode())return toast('Choisis un modèle compatible avec les références images, comme Muse Video 2.');
+        if(busy||!ready||dialog.open)return toast('Attends la fin du chargement avant de coller une image.');
+        if(pictures.some(f=>!['image/png','image/jpeg','image/webp'].includes(f.type)))return toast('Copie une image PNG, JPEG ou WebP.');
+        const position=cursor(e.target)?.end??e.target.textContent.length;
+        const scroll=e.target.scrollTop;
+        const before=working().images.length;
+        await addPhotos(pictures);
+        if(!active()||!scene())return;
+        if(document.activeElement===document.body){
+          caret(position);scene().scrollTop=scroll;
+        }
+        if(working().images.length===before+pictures.length)toast(pictures.length===1?'Image jointe au prompt.':'Images jointes au prompt.');
+        return;
+      }
       if(e.target!==scene())return;
       const range=cursor(e.target);
       if(!range)return;
