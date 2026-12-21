@@ -347,8 +347,6 @@
 .mu-shell[data-format] .mu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--shot-width)),1fr));align-items:start;gap:9px}
 .mu-shell[data-format] .mu-grid .mu-card{min-width:0;margin:0;overflow-wrap:anywhere;container-type:inline-size}
 .mu-shell[data-format] .mu-grid audio{max-width:100%}
-.mu-shell[data-format=original] .mu-grid:has(.mu-open){display:block;columns:var(--shot-width);column-fill:balance}
-.mu-shell[data-format=original] .mu-grid:has(.mu-open) .mu-card{margin-bottom:9px;break-inside:avoid}
 .ws-app .mu .mu-shell[data-format=square] .mu-grid :is(.mu-open [data-job],[data-select] img){aspect-ratio:1/1;min-height:0;object-fit:cover}
 .mu-shell[data-format=row] .mu-grid{grid-template-columns:100%}
 .ws-app .mu .mu-shell[data-format=row] .mu-shot{display:flex;align-items:center}
@@ -366,7 +364,6 @@
 }
 @media(max-width:440px){
  .mu-shell[data-size="2"]:not([data-format=row]) .mu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .mu-shell[data-size="2"][data-format=original] .mu-grid:has(.mu-open){columns:2}
 }
 .mu-shell[data-format=row] .mu-grid [data-select] img{width:min(100%,var(--shot-width));margin:auto}
 .mu-shell[data-format] .mu-grid .mu-card>div{flex-wrap:wrap}
@@ -490,3 +487,29 @@
 #mu-output select{display:block;width:100%;min-width:0;height:37px;background-color:var(--ui-lift);border:1px solid var(--ui-line);border-radius:11px;color:var(--ui-text);font-size:13px}
 #mu-output [aria-live]{padding-top:12px;border-top:1px solid var(--ui-line);font-size:13px}
 #mu-output strong{white-space:nowrap}
+
+/* Retrait local des références du prompt */
+.mu-ref-slot{position:relative;min-width:0}
+.mu .mu-ref-slot>[data-tool]{width:100%;height:100%}
+.mu .mu-ref-slot:has(.mu-unset)>[data-tool]{padding-right:25px}
+.ws-app .mu .mu-ref-slot .mu-unset{
+ position:absolute;right:1px;top:50%;transform:translateY(-50%);width:23px;height:23px;
+ padding:0;justify-content:center;border-radius:50%;background:var(--ui-lift);color:var(--ui-text);
+ border:1px solid var(--ui-line);font-size:17px;line-height:1;transition:opacity .12s
+}
+.mu .mu-refs .mu-strip{grid-column:1/-1;min-width:0}
+.mu .mu-refs .mu-strip button{padding:0}
+.mu .mu-token .mu-token-action{display:grid;place-items:center;pointer-events:auto;font-style:normal;width:16px;height:16px;flex:none;border-radius:50%}
+.mu .mu-token-action svg{pointer-events:none}
+.mu-token:is(:hover,:focus-visible) .mu-token-action svg{display:none}
+.mu-token:is(:hover,:focus-visible) .mu-token-action::after{content:'×';font-size:16px;line-height:1}
+.mu .mu-token-action:hover{background:#80808040}
+@media (hover:hover) and (pointer:fine){
+ .mu-ref-slot:not(:hover,:focus-within) .mu-unset{opacity:0;pointer-events:none}
+}
+@media (hover:none){
+ .mu .mu-token .mu-token-action{pointer-events:none}
+}
+.mu .mu-grid .mu-day{grid-column:1/-1;margin:13px 0 2px;color:var(--ui-muted);font-size:13px;font-weight:500}
+.mu .mu-grid .mu-day:first-child{margin-top:0}
+.mu-stage .mu-position{position:absolute;top:12px;left:50%;transform:translateX(-50%);border-radius:99px;background:#111a;color:#fff;padding:5px 10px;font-size:12px;pointer-events:none}

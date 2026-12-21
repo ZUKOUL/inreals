@@ -79,6 +79,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     document.addEventListener('pointerdown',outside);
     let disposeDialog=()=>{};
     stop=()=>{
+      find('.mu-viewer[open]')?.close();
       disposeDialog();
       document.removeEventListener('keydown',onKey);
       document.removeEventListener('pointerdown',outside);
@@ -239,7 +240,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
               <button data-tool="images" title="Bibliothèque de références" aria-label="Bibliothèque de références">${sym('grid')}</button>
             </div>
             ${refButtons(['portrait','room'])}
-            ${photo.images.length?`<div class="mu-strip">${photo.images.map(k=>`<button data-select="${k}" title="Retirer ${esc(asset(k)?.name||'')}">${thumb(asset(k))}<span>×</span></button>`).join('')}</div>`:''}
+            ${imageStrip(photo.images)}
           </div>
           ${sceneField()}
           <div class="mu-camera"><button data-mu="mention">@ Personnage ou décor</button><button data-mu="expand" title="Agrandir le champ" aria-label="Agrandir le champ" aria-pressed="false">${sym('expand')}</button></div>
@@ -277,6 +278,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           assets.unshift(a);state.images.push(a.id);
           if(video)changed();
         }
+        if(tool==='images')finishReference();
       });
     }
     function generatePhoto(){
@@ -396,12 +398,22 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     const meta=()=>`<button class="mu-row" data-mu="models"><i>${current?sym("stack"):mark}</i><span><small>Modèle · ArgoLink</small>${esc(current?.name||"Muse Video 2")}</span>${sym('chevron-right')}</button>`;
     const thumb=a=>a&&a.kind!=='voice'?`<img data-media="${a.id}" alt="">`:sym(a?'audio':'plus');
     const options=(arr,val)=>arr.map(x=>`<option ${x===val?'selected':''}>${esc(String(x))}</option>`).join('');
+    function imageStrip(ids){
+      return ids.length?`<div class="mu-strip">${ids.map(id=>{
+        const title='Retirer '+esc(asset(id)?.name||'cette image');
+        return `<button data-select="${id}" title="${title}" aria-label="${title}">${thumb(asset(id))}<span>×</span></button>`;
+      }).join('')}</div>`:'';
+    }
     function refButtons(keys){
       const state=working();
       return `<div class="mu-refs">${keys.map(k=>{
-            const a=asset(k==='images'?state.images[0]:state[k]);
-            return `<button data-tool="${k}" title="${esc(a?.name||labels[k])}"><i>${thumb(a)}</i><span>${labels[k]}<small>${k==='images'?state.images.length+' / 18':esc(a?.name||'Ajouter')}</small></span></button>`;
-          }).join('')}</div>`;
+        const images=k==='images';
+        const a=asset(images?state.images[0]:state[k]);
+        const remove=a&&(!images||state.images.length===1);
+        const title='Retirer '+esc(a?.name||labels[k])+' du prompt';
+        return `<div class="mu-ref-slot"><button data-tool="${k}" title="${esc(a?.name||labels[k])}"><i>${thumb(a)}</i><span>${labels[k]}<small>${images?state.images.length+' / 18':esc(a?.name||'Ajouter')}</small></span></button>
+          ${remove?`<button class="mu-unset" data-select="${a.id}" aria-label="${title}" title="${title}">×</button>`:''}</div>`;
+      }).join('')}${keys.includes('images')&&state.images.length>1?imageStrip(state.images):''}</div>`;
     }
     function video(){
       return `<button data-mu="mode" class="mu-row mu-mode"><i>${sym('video')}</i><b>${assets.some(selected)?'Références vers vidéo':'Texte vers vidéo'}</b>${sym('chevron-right')}</button>
@@ -434,7 +446,12 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     const fullTag=a=>a?.tag?'@'+a.tag:'';
     function replaceTag(a,next='',state=working()){
       if(!a?.tag)return;
-      state.scene=state.scene.replace(tagPattern,(raw,key)=>key.toLowerCase()===a.tag.toLowerCase()?next:raw);
+      const pattern=next?tagPattern:new RegExp(tagPattern.source+'( ?)',tagPattern.flags);
+      state.scene=state.scene.replace(pattern,(raw,key,space,index,text)=>{
+        if(key.toLowerCase()!==a.tag.toLowerCase())return raw;
+        if(next)return next;
+        return space&&index&&!/\s/.test(text[index-1])?' ':'';
+      });
     }
     function voiceEditor(form,person){
       const section=form.querySelector('.mu-voice');
@@ -563,8 +580,11 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       }finally{await ctx.close();}
     }
     function assign(kind,key){
+      if(kind==='portrait'&&!imageMode()){
+        const linked=asset(d.portrait)?.voiceId;
+        if(key||d.voice===linked)d.voice=d.sound?asset(key)?.voiceId||null:null;
+      }
       working()[kind]=key;
-      if(kind==='portrait'&&!imageMode())d.voice=d.sound?asset(key)?.voiceId||null:null;
     }
     function editReference(kind,a=null,range=null){
       hideMenu();
@@ -617,6 +637,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           if(!a){
             replaceTag(asset(working()[kind]),fullTag(item));
             assign(kind,item.id);
+            changed();return finishReference();
           }
           changed();render();
         }catch(e){
@@ -640,7 +661,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         const a=assets.find(r=>r.tag?.toLowerCase()===match[1].toLowerCase()&&selected(r));
         if(!a)continue;
         html+=esc(value.slice(pos,match.index));
-        html+=`<button type="button" class="mu-token" contenteditable="false" data-token="${a.id}" aria-haspopup="listbox" aria-label="Changer ${esc(a.name)}" title="${esc(a.name)}">${thumb(a)}<span>${esc(match[0])}</span>${sym('chevron-down')}</button>`;
+        html+=`<button type="button" class="mu-token" contenteditable="false" data-token="${a.id}" aria-haspopup="listbox" aria-label="Changer ${esc(a.name)}" title="${esc(a.name)}">${thumb(a)}<span>${esc(match[0])}</span><i class="mu-token-action" title="Retirer du prompt">${sym('chevron-down')}</i></button>`;
         pos=match.index+match[0].length;
       }
       return html+esc(value.slice(pos));
@@ -926,16 +947,25 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       root.append(panel);
       const items=visible.slice();
       let index=items.findIndex(j=>j.id===id),saving=false;
+      const q=s=>panel.querySelector(s);
+      panel.innerHTML=`<div class="mu-stage">
+        <button data-prev aria-label="Précédente">${sym('chevron-right')}</button>
+        <button data-next aria-label="Suivante">${sym('chevron-right')}</button>
+        <span class="mu-position" aria-live="polite"></span></div><aside></aside>`;
+      const stage=q('.mu-stage'),prev=q('[data-prev]'),next=q('[data-next]');
+      prev.onclick=()=>display(index-1);
+      next.onclick=()=>display(index+1);
       function display(i){
         if(saving||!items[i])return;
         index=i;
         const j=items[i],draft=j.draft;
         const refs=[draft.portrait,draft.room,...(draft.images||[])].map(asset).filter(Boolean);
         const prompt=[draft.scene,draft.script].filter(Boolean).join('\n\n');
-        panel.innerHTML=`<div class="mu-stage">${result(j)}
-          <button data-prev aria-label="Précédente" ${i?'':'disabled'}>${sym('chevron-right')}</button>
-          <button data-next aria-label="Suivante" ${items[i+1]?'':'disabled'}>${sym('chevron-right')}</button></div>
-          <aside><div class="mu-actions">
+        stage.querySelector('[data-job]')?.remove();
+        stage.insertAdjacentHTML('afterbegin',result(j));
+        prev.disabled=i===0;next.disabled=i===items.length-1;
+        q('.mu-position').textContent=(i+1)+' / '+items.length;
+        q('aside').innerHTML=`<div class="mu-actions">
           <button data-trash aria-label="Supprimer">${sym('trash')}</button>
           <button data-fav aria-label="Favori" aria-pressed="${!!j.favorite}">${sym('heart')}</button>
           <a download="Shopway-${j.id}.${suffix(j)}" aria-label="Télécharger">${sym('download')} ${suffix(j).toUpperCase()}</a>
@@ -948,15 +978,14 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           ${refs.length?`<section><header>Références</header>${refs.map(a=>`<img data-media="${a.id}" alt="${esc(a.name)}" title="${esc(a.name)}">`).join('')}</section>`:''}
           <section><header>Détails</header>${[['Modèle',j.name||j.model||'Muse Video 2'],['Format',draft.ratio],['Résolution',draft.resolution],['Durée',draft.duration?draft.duration+' s':''],['Création',new Date(j.at).toLocaleString('fr-FR')]].filter(r=>r[1]).map(([label,value])=>`<div>${label}<b>${esc(value)}</b></div>`).join('')}</section></div>
           ${j.category==='video'?`<button data-clean="${j.id}">Nettoyer la vidéo</button>`:['image/jpeg','image/png'].includes(j.mime)?`<div class="mu-from"><button data-attach="portrait" data-id="${j.id}">+ Personnage</button><button data-attach="room" data-id="${j.id}">+ Décor</button></div>`:''}
-          <button data-again>${sym('repeat')} Réutiliser le prompt</button></aside>`;
-        const q=s=>panel.querySelector(s),status=q('[role=status]');
+          <button data-again>${sym('repeat')} Réutiliser le prompt</button>`;
+        const status=q('[role=status]');
         const node=q('[data-job]'),download=q('a');
         media(node).then(()=>{if(node.src)download.href=node.src;}).catch(()=>status.textContent='Aperçu indisponible');
         node.onerror=()=>status.textContent='Lecture impossible. Essaie le téléchargement.';
         panel.querySelectorAll('aside img').forEach(n=>media(n).catch(()=>n.hidden=true));
         q('[data-exit]').onclick=()=>panel.close();
-        q('[data-prev]').onclick=()=>display(i-1);
-        q('[data-next]').onclick=()=>display(i+1);
+
         q('[data-copy]').onclick=async e=>{
           const button=e.currentTarget;
           try{await navigator.clipboard.writeText(prompt);button.textContent='Copié';}
@@ -988,12 +1017,14 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         q('[data-erase]').onclick=()=>update(true);
       }
       panel.onclick=e=>{if(!e.target.closest('[data-clean],[data-attach]'))e.stopPropagation();};
-      panel.onkeydown=e=>{
-        if(e.target.matches('video,audio'))return;
-        if(e.key==='ArrowRight')display(index+1);
-        if(e.key==='ArrowLeft')display(index-1);
-      };
-      panel.onclose=()=>panel.remove();
+      function navigate(e){
+        if(!panel.isConnected||!panel.open||!['ArrowRight','ArrowLeft'].includes(e.key)||e.altKey||e.metaKey||e.ctrlKey)return;
+        if(e.target.matches('input,textarea,select,[contenteditable=true]'))return;
+        e.preventDefault();e.stopPropagation();
+        display(index+(e.key==='ArrowRight'?1:-1));
+      }
+      document.addEventListener('keydown',navigate,true);
+      panel.onclose=()=>{document.removeEventListener('keydown',navigate,true);panel.remove();};
       display(index);
       panel.showModal();
     }
@@ -1107,7 +1138,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     const layout={mode:'original',size:2,group:false,title:true,brand:true,quality:true,time:true};
     try{
       const saved=JSON.parse(localStorage.getItem(layoutKey));
-      for(const key of Object.keys(layout))if(typeof saved?.[key]===typeof layout[key])layout[key]=saved[key];
+      for(const key of Object.keys(layout))if(key!=='group'&&typeof saved?.[key]===typeof layout[key])layout[key]=saved[key];
     }catch{}
     function arrangement(){
       return `<button class="mu-layout-trigger" popovertarget="mu-layout">${sym('grid')}Disposition</button>
@@ -1148,6 +1179,21 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     }
     let generated=true;
     const finishedImage=j=>j.category==='image'&&j.status==='done';
+    const dayOf=at=>new Date(at).setHours(0,0,0,0);
+    const newest=(a,b)=>b.at-a.at;
+    let today=dayOf(Date.now());
+    function dateLabel(day){
+      if(day===today)return 'Aujourd’hui';
+      const yesterday=new Date(today);
+      yesterday.setDate(yesterday.getDate()-1);
+      if(day===+yesterday)return 'Hier';
+      return new Date(day).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+    }
+    function dayHeading(items,i){
+      const day=dayOf(items[i].at);
+      if(i&&day===dayOf(items[i-1].at))return '';
+      return `<h3 class="mu-day" data-day="${day}">${dateLabel(day)}</h3>`;
+    }
     function gallery(){
       const picker=['images','portrait','room'].includes(tool)&&jobs.some(finishedImage);
       const tabs=picker?`<div class="mu-source">
@@ -1156,17 +1202,19 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       </div>`:'';
       if(picker&&generated){
         visible=[];
-        const images=jobs.filter(finishedImage).filter(j=>[j.name,j.model,j.draft?.scene].join(' ').toLowerCase().includes(search.toLowerCase()));
-        return tabs+(images.length?`<div class="mu-grid">${images.map(j=>`<button class="mu-use" data-attach="${tool}" data-id="${j.id}" title="${esc(j.draft?.scene||j.name||'Image')}">${result(j)}<span>${sym('plus')} Utiliser</span></button>`).join('')}</div>`:'<p>Aucun résultat</p>');
+        const images=jobs.filter(finishedImage).sort(newest).filter(j=>[j.name,j.model,j.draft?.scene].join(' ').toLowerCase().includes(search.toLowerCase()));
+        return tabs+(images.length?`<div class="mu-grid">${images.map((j,i)=>dayHeading(images,i)+`<button class="mu-use" data-attach="${tool}" data-id="${j.id}" title="${esc(j.draft?.scene||j.name||'Image')}">${result(j)}<span>${sym('check')} Confirmer</span></button>`).join('')}</div>`:'<p>Aucun résultat</p>');
       }
       const refs=!!labels[tool];
       if(folder&&!folders().includes(folder))folder='';
       const list=(refs?assets.filter(a=>a.kind===tool):jobs.filter(j=>!folder||j.folder===folder).filter(j=>filter==='all'||filter==='favorites'&&j.favorite||j.status===filter||filter==='pending'&&generating(j)))
         .filter(a=>[a.name,a.model,a.draft?.scene,a.draft?.script].join(' ').toLowerCase().includes(search.toLowerCase()));
+      if(!refs)list.sort(newest);
       if(layout.group&&!refs){
         const groups=new Map();
         for(const item of list){
-          const key=item.draft?.scene||item.draft?.script||item;
+          const prompt=item.draft?.scene||item.draft?.script;
+          const key=prompt?dayOf(item.at)+'/'+prompt:item;
           if(!groups.has(key))groups.set(key,[]);
           groups.get(key).push(item);
         }
@@ -1178,17 +1226,17 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         <b>${search||filter!=='all'?'Aucun résultat':refs?'Aucune référence':'Ta galerie'}</b>
         <p>${refs?'Importe un fichier pour commencer.':'Tes créations apparaîtront ici.'}</p>
         ${!refs&&!search&&filter==='all'?`<button data-tool="portrait">${sym('plus')} Choisir un personnage</button>`:''}</div>`;
-      return tabs+`<div class="mu-grid">${list.map(a=>refs?`<article class="mu-card" data-chosen="${selected(a)}">
+      return tabs+`<div class="mu-grid">${list.map((a,i)=>refs?`<article class="mu-card" data-chosen="${selected(a)}">
           ${a.kind==='voice'?`<audio controls data-media="${a.id}"></audio>`:`<button data-select="${a.id}">${thumb(a)}</button>`}
-          <b>${esc(a.name)}</b>${kinds[a.kind]?`<small>${esc(fullTag(a))}${a.voiceId?' · '+esc(asset(a.voiceId)?.name||''):''}</small>`:''}<div><button data-select="${a.id}">${selected(a)?sym('check')+' Retirer':'Utiliser'}</button>${kinds[a.kind]?`<button data-edit-ref="${a.id}" aria-label="Modifier ${esc(a.name)}">${sym('pencil')}</button>`:''}<button data-delete="${a.id}" title="Supprimer du Mac">${sym('trash')}</button></div>
-        </article>`:a.status==='done'&&['video','image'].includes(a.category)?compactCard(a):`<article class="mu-card">
+          <b>${esc(a.name)}</b>${kinds[a.kind]?`<small>${esc(fullTag(a))}${a.voiceId?' · '+esc(asset(a.voiceId)?.name||''):''}</small>`:''}<div><button data-select="${a.id}">${selected(a)?sym('check')+' Retirer':'Confirmer'}</button>${kinds[a.kind]?`<button data-edit-ref="${a.id}" aria-label="Modifier ${esc(a.name)}">${sym('pencil')}</button>`:''}<button data-delete="${a.id}" title="Supprimer du Mac">${sym('trash')}</button></div>
+        </article>`:dayHeading(list,i)+(a.status==='done'&&['video','image'].includes(a.category)?compactCard(a):`<article class="mu-card">
           ${a.status==='done'&&a.category==='image'?`<button class="mu-open" data-view="${a.id}" aria-label="Agrandir l’image">${result(a)}${a.favorite?sym('heart'):''}</button>`:a.status==='done'?result(a):generating(a)?waitingCard(a):`<div class="mu-status">${sym('video')}${status[a.status]}</div>`}
           <b>${esc(a.draft.scene||a.draft.script)}</b>
           <small>${esc(a.name||'Muse Video 2')} · ${new Date(a.at).toLocaleDateString('fr-FR')}${a.draft.duration?' · '+a.draft.duration+' s':''} ${esc(a.draft.ratio||'')} ${esc(a.draft.resolution?.toUpperCase()||'')}</small>
           ${a.status==='done'&&['image/jpeg','image/png'].includes(a.mime)?`<div><button data-attach="portrait" data-id="${a.id}">+ Personnage</button><button data-attach="room" data-id="${a.id}">+ Décor</button></div>`:''}
           ${a.completedAt?`<small>Généré en ${elapsed(Math.round((a.completedAt-a.at)/1000))}</small>`:''}
           <div>${a.status==='done'&&['video','audio'].includes(a.category)?`<button data-view="${a.id}" aria-label="Agrandir">${sym('expand')}</button>`:''}<button data-reuse="${a.id}">${sym('repeat')} Reprendre</button>${a.status==='done'&&a.category==='video'?`<button data-clean="${a.id}">Nettoyer</button>`:''}${a.status==='done'&&a.category!=='chat'?`<a download="Shopway-${a.id}.${suffix(a)}" title="Télécharger">${sym('download')}</a>`:''}</div>
-        </article>`).join('')}</div>`;
+        </article>`)).join('')}</div>`;
     }
     function render(){
       if(!active())return;
@@ -1233,6 +1281,13 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       tool=k;filter='all';search='';generated=k==='images';
       render();
     }
+    function finishReference(){
+      if(labels[tool]){
+        if(current&&!imageMode()&&!current.voiceRef)current=null;
+        tool='video';filter='all';search='';
+      }
+      render();
+    }
     function toggle(a){
       if(imageMode()){
         if(a.kind==='images'){
@@ -1242,7 +1297,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           replaceTag(asset(photo[a.kind]),selected(a)?'':fullTag(a));
           assign(a.kind,selected(a)?null:a.id);
         }
-        render();return;
+        finishReference();return;
       }
       if(a.kind==='images'){
         if(!selected(a)&&d.images.length>=18)return toast('18 images complémentaires maximum.');
@@ -1250,13 +1305,12 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       }else{
         replaceTag(asset(d[a.kind]),selected(a)?'':fullTag(a));
         if(a.kind==='voice'&&selected(a)&&asset(d.portrait)?.voiceId){
-          if(asset(d.portrait).voiceId===a.id)d.sound=false;
-          d.voice=d.sound?asset(d.portrait).voiceId:null;
+          d.sound=false;d.voice=null;
         }else assign(a.kind,selected(a)?null:a.id);
         if(d.voice)d.sound=true;
       }
       changed();
-      render();
+      finishReference();
     }
     const generating=j=>j.status==='pending'||j.status==='sending';
     const elapsed=s=>s<60?s+' s':Math.floor(s/60)+' min '+String(s%60).padStart(2,'0')+' s';
@@ -1269,6 +1323,10 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     function tick(){
       if(!active())return;
       const now=Date.now();
+      if(dayOf(now)!==today){
+        today=dayOf(now);
+        root.querySelectorAll('[data-day]').forEach(n=>n.textContent=dateLabel(Number(n.dataset.day)));
+      }
       root.querySelectorAll('[data-progress]').forEach(node=>{
         const j=jobs.find(a=>a.id===node.dataset.progress);
         if(!j)return;
@@ -1314,7 +1372,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       if(busy||now-lastSubmission<700)return;
       lastSubmission=now;
       jobs.unshift({id:key,at:Date.now(),status:'sending',local:true,...stub});
-      search='';filter='all';
+      search='';filter='all';folder='';layout.group=false;
       run(async()=>{
         try{
           const j=await mac(op,key,body);
@@ -1365,7 +1423,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       const state=working();
       const name=((j.name||'Image')+' · '+new Date(j.at).toLocaleString('fr-FR')+' · '+j.id.slice(-8)).slice(-120);
       const existing=assets.find(a=>a.kind===kind&&a.name===name);
-      if(existing&&selected(existing))return toast('Cette référence est déjà sélectionnée.');
+      if(existing&&selected(existing)){finishReference();return toast('Cette référence est déjà sélectionnée.');}
       if(imageMode()&&visuals().length>=current.photo.maxRefs&&(kind==='images'||!state[kind]))return toast('Nombre maximal de références atteint.');
       if(!imageMode()&&kind==='images'&&d.images.length>=18)return toast('18 images complémentaires maximum.');
       return run(async()=>{
@@ -1378,8 +1436,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           assets.unshift(a);
         }
         if(!active())return;
-        if(!imageMode())current=null;
-        tool='video';filter='all';search='';
+        if(!imageMode()&&!current?.voiceRef)current=null;
         toggle(a);await save();
         toast(kind==='images'?'Image jointe au prompt.':labels[kind]+' ajouté.');
       });
@@ -1518,6 +1575,7 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         scene().focus();return;
       }
       if(mu==='mention')return appendMention();
+      if(b.dataset.token&&e.target.closest('.mu-token-action'))return toggle(asset(b.dataset.token));
       if(b.dataset.token)return chipMenu(b);
       if(b.hasAttribute('data-choice'))return pickChoice(b.dataset.choice);
       if(b.dataset.createRef)return editReference(b.dataset.createRef);
