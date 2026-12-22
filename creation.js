@@ -1124,12 +1124,14 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       root.classList.toggle('mu-picking',!!chosen.length);
       if(!chosen.length)return;
       const failed=chosen[0].status==='failed';
+      const videos=chosen.filter(j=>j.category==='video'&&j.status==='failed').length;
       const all=chosen.every(j=>j.favorite);
       bar.innerHTML=`<strong>${chosen.length}</strong>${[
         ['all','check','Tout sélectionner'],['download','download','Télécharger'],['folder','folder','Classer dans un dossier'],
         ['duplicate','copy','Dupliquer'],['favorite','heart',all?'Retirer des favoris':'Ajouter aux favoris'],
+        ...(videos?[['retryVideos','repeat','Relancer les vidéos ('+videos+')']]:[]),
         ['pdf','file-down','Exporter en PDF'],['delete','trash','Supprimer'],['clear','cross','Désélectionner']
-      ].filter(([k])=>!failed||['delete','clear'].includes(k)).map(([k,i,label])=>`<button data-batch="${k}" aria-label="${label}" title="${label}" ${processing?'disabled':''}>${sym(i)}${k==='pdf'?'<small>PDF</small>':''}</button>`).join('')}`;
+      ].filter(([k])=>!failed||['retryVideos','delete','clear'].includes(k)).map(([k,i,label])=>`<button data-batch="${k}" aria-label="${label}" title="${label}" ${processing?'disabled':''}>${sym(i)}${k==='retryVideos'?label:k==='pdf'?'<small>PDF</small>':''}</button>`).join('')}`;
     }
     function redraw(){
       find('.mu-gallery').innerHTML=gallery();previews();
@@ -1139,8 +1141,42 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       a.href=URL.createObjectURL(blob);a.download=name;a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),60000);
     }
+    async function retryVideos(items){
+      const videos=items.filter(j=>j.status==='failed'&&j.category==='video');
+      if(!videos.length||busy||dialog.open)return;
+      if(!connected)return toast('Connecte ArgoLink pour relancer les vidéos.');
+      const rates=videos.map(j=>j.model==='muse-video-2'?.00756:models.find(m=>m.id===j.model)?.rate);
+      const total=rates.every(r=>r!=null)?window.shopwayEuro(videos.reduce((sum,j,i)=>sum+rates[i]*j.draft.duration,0)):null;
+      dialog.onclose=null;dialog.oncancel=null;
+      dialog.innerHTML=`<form method="dialog" class="mu-person"><h2>Relancer ${videos.length} vidéo${videos.length>1?'s':''} ?</h2>
+        <p>Chaque vidéo reprend son prompt, ses références et ses réglages. Les autres échecs restent dans la galerie.</p>
+        <strong>Nouvelle génération payante sur ArgoLink${total?' · ≈ '+total:' · tarif variable'}</strong>
+        <div><button value="cancel">Annuler</button><button class="mu-primary" value="retry">Confirmer la relance</button></div></form>`;
+      dialog.returnValue='';
+      await new Promise(resolve=>{dialog.addEventListener('close',resolve,{once:true});dialog.showModal();});
+      if(!active()||dialog.returnValue!=='retry'||processing)return;
+      processing=true;
+      picks.clear();
+      search='';filter='all';folder='';
+      const pending=videos.map(j=>({...j,id:crypto.randomUUID(),local:true,status:'sending',at:Date.now(),progress:0,etaAt:null}));
+      jobs=[...pending,...jobs.filter(j=>!videos.includes(j))];
+      render();
+      try{
+        const results=await Promise.allSettled(videos.map(async(j,i)=>{
+          const retry=await mac('Retry',j.id,{confirmed:true});
+          Object.assign(pending[i],retry,{local:false});
+          if(active())schedule(500);
+        }));
+        if(!active())return;
+        const errors=results.filter(r=>r.status==='rejected');
+        await load();
+        if(errors.length)toast(errors.length+' envoi(s) à vérifier. '+errors[0].reason.message,'error');
+        else toast(videos.length+' vidéo(s) relancée(s).');
+      }finally{processing=false;if(active())syncBar();}
+    }
     async function batch(action,items){
       if(processing||!items.length)return;
+      if(action==='retryVideos')return retryVideos(items);
       if(action==='all'||action==='clear'){
         picks.clear();
         if(action==='all')visible.forEach(j=>picks.add(j.id));
