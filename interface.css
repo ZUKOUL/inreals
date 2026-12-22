@@ -233,11 +233,11 @@
 .mu-shot footer svg{width:15px;height:15px}
 .mu-shot footer [aria-pressed=true] svg{color:#ff81a2;fill:currentColor}
 .ws-app .mu .mu-shot footer :is(button,a):hover,.ws-app .mu-batch button:hover{background:#ffffff20}
-.ws-app .mu .mu-shot [data-pick]{position:absolute;top:9px;left:9px;border-radius:8px;width:26px;height:26px;display:grid;place-items:center;opacity:0;padding:0;background:#1118;border:1.5px solid white;color:white}
-.ws-app .mu .mu-shot:is(:hover,:focus-within) [data-pick],.ws-app .mu.mu-picking .mu-shot [data-pick]{opacity:1}
-@media(hover:none){.ws-app .mu .mu-shot [data-pick]{opacity:1}}
-.ws-app .mu .mu-shot[data-picked=true]{outline:2px solid var(--ui-key);outline-offset:-2px}
-.ws-app .mu .mu-shot [data-pick][aria-pressed=true]{background:var(--ui-key)}
+.ws-app .mu :is(.mu-shot,.mu-failure) [data-pick]{position:absolute;top:9px;left:9px;border-radius:8px;width:26px;height:26px;display:grid;place-items:center;opacity:0;padding:0;background:#1118;border:1.5px solid white;color:white}
+.ws-app .mu :is(.mu-shot,.mu-failure):is(:hover,:focus-within) [data-pick],.ws-app .mu.mu-picking :is(.mu-shot,.mu-failure) [data-pick]{opacity:1}
+@media(hover:none){.ws-app .mu :is(.mu-shot,.mu-failure) [data-pick]{opacity:1}}
+.ws-app .mu :is(.mu-shot,.mu-failure)[data-picked=true]{outline:2px solid var(--ui-key);outline-offset:-2px}
+.ws-app .mu :is(.mu-shot,.mu-failure) [data-pick][aria-pressed=true]{background:var(--ui-key)}
 .mu-batch:not([hidden]){position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:60;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;width:max-content;max-width:95vw;gap:3px;padding:7px 10px;color:white;background:#222f;border-radius:24px;border:1px solid #484848;box-shadow:0 8px 25px #0006}
 .mu-batch strong{padding:0 8px;font-size:13px;font-variant-numeric:tabular-nums}
 .ws-app .mu .mu-batch button{height:36px;min-width:34px;padding:6px;border-radius:15px;color:white;display:flex;gap:3px;align-items:center}
@@ -441,7 +441,7 @@
 .ws-app .lib-grid article:has(input:checked),.ws-app .st-read p[contenteditable]:focus{outline-color:var(--ui-key)}
 .ws-app .lib-grid input[type=checkbox],.ws-app .st-form progress{accent-color:var(--ui-key)}
 .ws-app .st-form .st-meta:not(:empty){border-left-color:var(--ui-key)}
-.ws-app .mu .mu-shot [data-pick][aria-pressed=true]{color:#fff}
+.ws-app .mu :is(.mu-shot,.mu-failure) [data-pick][aria-pressed=true]{color:#fff}
 .ws-app .mu-left footer:has(.mu-step){gap:5px;padding:6px 0}
 .ws-app .lib-pair{
  --pair-fill:color-mix(in srgb,var(--ui-key) 16%,var(--ui-panel));
@@ -513,3 +513,15 @@
 .mu .mu-grid .mu-day{grid-column:1/-1;margin:13px 0 2px;color:var(--ui-muted);font-size:13px;font-weight:500}
 .mu .mu-grid .mu-day:first-child{margin-top:0}
 .mu-stage .mu-position{position:absolute;top:12px;left:50%;transform:translateX(-50%);border-radius:99px;background:#111a;color:#fff;padding:5px 10px;font-size:12px;pointer-events:none}
+
+.mu-gallery:has(.mu-cleanup){grid-template-rows:auto 1fr}
+.mu-cleanup{display:flex;justify-content:flex-end;margin-bottom:10px}
+.ws-app .mu .mu-cleanup button{border:1px solid currentColor;border-radius:20px;padding:7px 12px;font-size:13px;color:inherit;gap:6px}
+.ws-app .mu .mu-cleanup button:hover{background:color-mix(in srgb,var(--ui-key) 18%,transparent)}
+.mu-card.mu-failure{position:relative}
+.ws-app .mu .mu-failure [data-pick]{opacity:1}
+.mu-person .mu-angles{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:7px;max-height:215px;overflow:auto}
+.mu-angles:empty{display:none}
+.mu-angles span{position:relative}
+.mu-person .mu-angles img{width:100%;aspect-ratio:4/5;display:block}
+.ws-app .mu .mu-angles button{position:absolute;right:3px;top:3px;background:#111c;color:white;border-radius:50%;padding:0;width:24px;height:24px}
