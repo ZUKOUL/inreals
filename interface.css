@@ -525,3 +525,26 @@
 .mu-angles span{position:relative}
 .mu-person .mu-angles img{width:100%;aspect-ratio:4/5;display:block}
 .ws-app .mu .mu-angles button{position:absolute;right:3px;top:3px;background:#111c;color:white;border-radius:50%;padding:0;width:24px;height:24px}
+.mu-film{display:grid;gap:10px;padding:12px;border:1px solid color-mix(in srgb,currentColor 14%,transparent);border-radius:16px;background:color-mix(in srgb,currentColor 3%,transparent);font-size:13px}
+.mu-film label,.mu-film-slot>div{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.mu-film select,.mu-film input[type=number]{max-width:76%;min-width:0;color:inherit;background:color-mix(in srgb,currentColor 5%,transparent);border:1px solid color-mix(in srgb,currentColor 15%,transparent);border-radius:12px;padding:8px;font:inherit}
+.mu-film-slot{display:grid;gap:7px;min-width:0;border-top:1px solid color-mix(in srgb,currentColor 10%,transparent);padding-top:10px}
+.mu-film-slot b,.mu-film-slot label{display:flex;align-items:center;gap:6px;font-weight:500}
+.mu-film-slot svg{width:16px;height:16px}
+.mu-film-slot label{position:relative;cursor:pointer;justify-content:center;flex:1;background:color-mix(in srgb,var(--ui-key) 15%,transparent);padding:9px;border-radius:12px}
+.mu-film-slot label:focus-within{outline:2px solid var(--ui-key)}
+.mu-film-slot input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.mu-film-slot select{flex:1;max-width:52%}
+.mu-film-slot .mu-film-list{justify-content:flex-start;overflow:auto}
+.mu-film-list span{position:relative;display:grid;place-items:center;flex:none;gap:3px;min-width:68px}
+.mu-film-list :is(img,video){width:68px;height:72px;object-fit:cover;border-radius:10px}
+.ws-app .mu .mu-film-list button{position:absolute;top:2px;right:2px;width:23px;height:23px;border-radius:50%;background:#000b;color:white;padding:0}
+.mu-film-output{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.mu-film input[type=checkbox]{accent-color:var(--ui-key)}
+.mu-film small{font-size:12px;opacity:.82}
+.mu-film-list audio{max-width:210px;height:40px}
+.mu-film-list audio+small{margin-top:4px}
+.mu-film select option{background:var(--ui-panel,#222);color:#fff}
+[data-theme=light] .mu-film select option{background:white;color:#171717}
+.mu-film :is(input[type=number],input[data-voices]){width:50%;min-width:0}
+.mu-film-slot label:hover{background:color-mix(in srgb,var(--ui-key) 26%,transparent)}
