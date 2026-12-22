@@ -1252,8 +1252,8 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         ['all','check','Tout sélectionner'],['download','download','Télécharger'],['folder','folder','Classer dans un dossier'],
         ['duplicate','copy','Dupliquer'],['favorite','heart',all?'Retirer des favoris':'Ajouter aux favoris'],
         ...(videos?[['retryVideos','repeat','Relancer les vidéos ('+videos+')']]:[]),
-        ['pdf','file-down','Exporter en PDF'],['delete','trash','Supprimer'],['clear','cross','Désélectionner']
-      ].filter(([k])=>!failed||['retryVideos','delete','clear'].includes(k)).map(([k,i,label])=>`<button data-batch="${k}" aria-label="${label}" title="${label}" ${processing?'disabled':''}>${sym(i)}${k==='retryVideos'?label:k==='pdf'?'<small>PDF</small>':''}</button>`).join('')}`;
+        ['pdf','file-down','Exporter en PDF'],['delete','trash',failed?'Supprimer les échecs ('+chosen.length+')':'Supprimer'],['clear','cross','Désélectionner']
+      ].filter(([k])=>!failed||['retryVideos','delete','clear'].includes(k)).map(([k,i,label])=>`<button data-batch="${k}" aria-label="${label}" title="${label}" ${processing?'disabled':''}>${sym(i)}${k==='retryVideos'||(failed&&k==='delete')?label:k==='pdf'?'<small>PDF</small>':''}</button>`).join('')}`;
     }
     function redraw(){
       find('.mu-gallery').innerHTML=gallery();previews();
