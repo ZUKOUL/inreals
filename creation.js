@@ -1457,32 +1457,19 @@ window.shopwayCreation=function({library,icon,esc,toast}){
           <div>${a.status==='done'&&['video','audio'].includes(a.category)?`<button data-view="${a.id}" aria-label="Agrandir">${sym('expand')}</button>`:''}<button data-reuse="${a.id}">${sym('repeat')} Reprendre</button>${a.status==='done'&&a.category==='video'?`<button data-clean="${a.id}">Nettoyer</button>`:''}${a.status==='done'&&a.category!=='chat'?`<a download="Shopway-${a.id}.${suffix(a)}" title="Télécharger">${sym('download')}</a>`:''}</div>
         </article>`)).join('')}</div>`;
     }
-    function studioHeader(){
-      return `<header class="mu-bar">
-        <div>Image & Vidéo ${sym('chevron-right')} <strong>${labels[tool]|| (tool==='plugins'?'Plugins':'Historique')}</strong></div>
-        <button data-ac-search>${sym('search')} Rechercher dans Shopway <kbd>⌘ K</kbd></button>
-        <div><button data-studio-to="library" title="Bibliothèque" aria-label="Bibliothèque">${sym('folder')}</button>
-        <button data-nav="account" title="Mon compte" aria-label="Mon compte">${sym('users')}</button></div>
-      </header>
-      <div class="mu-heading"><h2>Image & Vidéo</h2><button data-compose="open">${sym('plus')} Créer</button></div>
-      <div class="mu-tabs"><button data-compose="explore">Explorer les modèles</button><button data-compose="history" aria-pressed="${tool==='video'}">Historique</button></div>`;
-    }
     function render(){
       if(!active())return;
       hideMenu();
       const refs=!!labels[tool];
       shell.setAttribute('aria-busy',String(loading));
-      shell.toggleAttribute('data-compose',tool==='video');
-      if(tool!=='video')shell.removeAttribute('data-folded');
       shell.innerHTML=`<div class="mu-left">
-        <button data-compose="fold" aria-label="Réduire le panneau de création">${sym('cross')}</button>
         <nav>${['video','images','voice','portrait','room'].map(toolBtn).join('')}</nav>
         ${tool==='video'?(current?composer():video()):refs?reference():plugins()}</div>
-        <div class="mu-right">${studioHeader()}
+        <div class="mu-right">
           <div class="mu-toolbar">${pick()}
           ${arrangement()}
           ${refs?'':`<select aria-label="Filtrer les créations" data-filter><option value="all">Toutes</option><option value="favorites">Favoris</option><option value="pending">En cours</option><option value="done">Terminées</option><option value="failed">Échecs</option></select>`}
-          <label>${sym('search')}<input type="search" aria-label="Rechercher dans la galerie" placeholder="Rechercher dans les créations…" value="${esc(search)}"></label></div>
+          <label>${sym('search')}<input type="search" aria-label="Rechercher dans la galerie" placeholder="Rechercher" value="${esc(search)}"></label></div>
           ${error?`<div class="mu-notice" role="alert"><span>${esc(error)}</span><button data-mu="retry">Réessayer</button></div>`:''}
           ${!refs&&folders().length?`<select data-folder aria-label="Dossier de la galerie"><option value="">Tous les dossiers</option>${folders().map(n=>`<option ${folder===n?'selected':''}>${esc(n)}</option>`).join('')}</select>`:''}
           <div class="mu-batch" role="toolbar" aria-label="Actions sur la sélection" hidden></div>
@@ -1834,22 +1821,6 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       if(e.target.closest('.mu-layout-trigger,[popovertarget=mu-output],#mu-output'))return;
       const b=e.target.closest('button');
       if(!b||dialog.contains(b))return;
-      if(b.matches('[data-ac-search],[data-studio-to],[data-nav]'))return;
-      if(b.dataset.compose){
-        const action=b.dataset.compose;
-        if(action==='fold')return shell.setAttribute('data-folded','');
-        if(action==='history'){
-          folder='';show('video');find('.mu-right').scrollTop=0;
-          if(innerWidth<=900)find('.mu-gallery').scrollIntoView({block:'start'});
-          return;
-        }
-        shell.removeAttribute('data-folded');
-        if(action==='explore')return picker(current?.category||'video');
-        if(tool!=='video')show('video');
-        find('.mu-left').scrollTop=0;
-        find('.mu-left [contenteditable=true],.mu-left textarea')?.focus();
-        return;
-      }
       if(b.dataset.source){
         generated=b.dataset.source==='generated';
         find('.mu-gallery').innerHTML=gallery();previews();return;
@@ -1924,7 +1895,6 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       });
       if(b.dataset.view)return viewer(b.dataset.view);
       if(reuse){
-        shell.removeAttribute('data-folded');
         find('.mu-left').scrollIntoView({block:'start'});
         const job=jobs.find(j=>j.id===reuse);
         if(job.model&&(job.model!=='muse-video-2'||job.draft.video))return picker(job.category,false,job);
