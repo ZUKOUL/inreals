@@ -1246,12 +1246,13 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       root.classList.toggle('mu-picking',!!chosen.length);
       if(!chosen.length)return;
       const failed=chosen[0].status==='failed';
-      const videos=chosen.filter(j=>j.category==='video'&&j.status==='failed').length;
+      const retryable=chosen.filter(canRetry);
+      const retryLabel=retryable.every(j=>j.category==='video')?'les vidéos':retryable.every(j=>j.category==='image')?'les images':'la sélection';
       const all=chosen.every(j=>j.favorite);
       bar.innerHTML=`<strong>${chosen.length}</strong>${[
         ['all','check','Tout sélectionner'],['download','download','Télécharger'],['folder','folder','Classer dans un dossier'],
         ['duplicate','copy','Dupliquer'],['favorite','heart',all?'Retirer des favoris':'Ajouter aux favoris'],
-        ...(videos?[['retryVideos','repeat','Relancer les vidéos ('+videos+')']]:[]),
+        ...(retryable.length?[['retryVideos','repeat','Relancer '+retryLabel+' ('+retryable.length+')']]:[]),
         ['pdf','file-down','Exporter en PDF'],['delete','trash',failed?'Supprimer les échecs ('+chosen.length+')':'Supprimer'],['clear','cross','Désélectionner']
       ].filter(([k])=>!failed||['retryVideos','delete','clear'].includes(k)).map(([k,i,label])=>`<button data-batch="${k}" aria-label="${label}" title="${label}" ${processing?'disabled':''}>${sym(i)}${k==='retryVideos'||(failed&&k==='delete')?label:k==='pdf'?'<small>PDF</small>':''}</button>`).join('')}`;
     }
@@ -1263,19 +1264,32 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       a.href=URL.createObjectURL(blob);a.download=name;a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),60000);
     }
-    async function retryVideos(items){
-      const videos=items.filter(j=>j.status==='failed'&&j.category==='video');
-      if(!videos.length||busy||dialog.open)return;
-      if(!connected)return toast('Connecte ArgoLink pour relancer les vidéos.');
-      const rates=videos.map(j=>{
-        if(j.draft.video?.videos.length||!j.draft.duration)return null;
+    function canRetry(j){
+      return j.status==='failed'&&['image','video'].includes(j.category);
+    }
+    async function retryFailures(items){
+      const selectedJobs=items.filter(canRetry);
+      if(!selectedJobs.length||busy||dialog.open)return;
+      if(!connected)return toast('Connecte ArgoLink pour relancer les créations.');
+      const images=selectedJobs.filter(j=>j.category==='image');
+      const count=images.reduce((n,j)=>n+(j.draft.count||1),0);
+      const videos=selectedJobs.length-images.length;
+      const summary=[count&&count+' image'+(count>1?'s':''),videos&&videos+' vidéo'+(videos>1?'s':'')].filter(Boolean).join(' et ');
+      const costs=selectedJobs.map(j=>{
         const m=models.find(m=>m.id===j.model);
-        return j.model==='muse-video-2'?.00756:m?.videoOptions?.rates[j.draft.resolution]??m?.rate;
+        if(j.category==='image'){
+          const rate=m?.photo?.rates?.[j.draft.resolution?.toLowerCase()]??(m?.resolution===j.draft.resolution?m?.rate:null);
+          return rate==null||j.draft.quality?null:rate*(j.draft.count||1);
+        }
+        if(j.draft.video?.videos.length||!j.draft.duration)return null;
+        const rate=j.model==='muse-video-2'?.00756:m?.videoOptions?.rates[j.draft.resolution]??m?.rate;
+        return rate==null?null:rate*j.draft.duration;
       });
-      const total=rates.every(r=>r!=null)?window.shopwayEuro(videos.reduce((sum,j,i)=>sum+rates[i]*j.draft.duration,0)):null;
+      const total=costs.every(c=>c!=null)?window.shopwayEuro(costs.reduce((sum,c)=>sum+c,0)):null;
       dialog.onclose=null;dialog.oncancel=null;
-      dialog.innerHTML=`<form method="dialog" class="mu-person"><h2>Relancer ${videos.length} vidéo${videos.length>1?'s':''} ?</h2>
-        <p>Chaque vidéo reprend son prompt, ses références et ses réglages. Les autres échecs restent dans la galerie.</p>
+      dialog.innerHTML=`<form method="dialog" class="mu-person"><h2>Relancer ${summary} ?</h2>
+        <p>Chaque création reprend son prompt, ses références et ses réglages. Les autres échecs restent dans la galerie.</p>
+        ${images.length?'<p>Vérifie l’historique ArgoLink avant de confirmer. Une image déjà produite peut être facturée une seconde fois.</p>':''}
         <strong>Nouvelle génération payante sur ArgoLink${total?' · ≈ '+total:' · tarif variable'}</strong>
         <div><button value="cancel">Annuler</button><button class="mu-primary" value="retry">Confirmer la relance</button></div></form>`;
       dialog.returnValue='';
@@ -1284,11 +1298,11 @@ window.shopwayCreation=function({library,icon,esc,toast}){
       processing=true;
       picks.clear();
       search='';filter='all';folder='';
-      const pending=videos.map(j=>({...j,id:crypto.randomUUID(),local:true,status:'sending',at:Date.now(),progress:0,etaAt:null}));
-      jobs=[...pending,...jobs.filter(j=>!videos.includes(j))];
+      const pending=selectedJobs.map(j=>({...j,id:crypto.randomUUID(),local:true,status:'sending',at:Date.now(),progress:0,etaAt:null}));
+      jobs=[...pending,...jobs.filter(j=>!selectedJobs.includes(j))];
       render();
       try{
-        const results=await Promise.allSettled(videos.map(async(j,i)=>{
+        const results=await Promise.allSettled(selectedJobs.map(async(j,i)=>{
           const retry=await mac('Retry',j.id,{confirmed:true});
           Object.assign(pending[i],retry,{local:false});
           if(active())schedule(500);
@@ -1297,12 +1311,12 @@ window.shopwayCreation=function({library,icon,esc,toast}){
         const errors=results.filter(r=>r.status==='rejected');
         await load();
         if(errors.length)toast(errors.length+' envoi(s) à vérifier. '+errors[0].reason.message,'error');
-        else toast(videos.length+' vidéo(s) relancée(s).');
+        else toast('Relance effectuée pour '+summary+'.');
       }finally{processing=false;if(active())syncBar();}
     }
     async function batch(action,items){
       if(processing||!items.length)return;
-      if(action==='retryVideos')return retryVideos(items);
+      if(action==='retryVideos')return retryFailures(items);
       if(action==='all'||action==='clear'){
         picks.clear();
         if(action==='all')visible.forEach(j=>picks.add(j.id));
@@ -1584,13 +1598,24 @@ window.shopwayCreation=function({library,icon,esc,toast}){
     async function poll(){
       if(!active()||!connected)return;
       const waiting=jobs.filter(j=>generating(j)&&!j.local);
+      // Le worker MCP et le relais web ne partagent pas le registre en mémoire
+      // de Poll. Lire une seule fois les états persistés des images synchrones.
+      let snapshot;
+      const sharedState=()=>snapshot??=mac('State');
       await Promise.all(waiting.map(async j=>{
         try{
-          const update=await mac('Poll',j.id);
+          let update;
+          if(j.category==='image'&&j.status==='sending'){
+            update=(await sharedState()).jobs.find(item=>item.id===j.id);
+            // Délai fournisseur puis téléchargement de chaque image. Un envoi
+            // abandonné doit rester à vérifier, sans nouvelle soumission.
+            const deadline=j.at+600000+90000*Math.max(1,waitingCount(j));
+            if(!update||(update.status==='sending'&&Date.now()>deadline))update={status:'unknown'};
+          }else update=await mac('Poll',j.id);
           if(!active()||!jobs.includes(j))return;
           // Après rechargement, Poll ne renvoie que le premier fichier du lot.
           if(waitingCount(j)>1&&update.status==='done'){
-            const state=await mac('State');
+            const state=await sharedState();
             if(!active()||!jobs.includes(j))return;
             const known=new Set(jobs.map(job=>job.id));
             jobs.push(...state.jobs.filter(job=>job.category==='image'&&job.status==='done'&&!known.has(job.id)));

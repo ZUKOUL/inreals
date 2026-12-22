@@ -241,7 +241,7 @@ window.shopwayCollection=function({api,report,esc,icon,showModal,closeModal,stat
     const url=new URL('/api/production',online?'http://127.0.0.1:4174':location.origin);
     url.search=new URLSearchParams({op,avatar:who,id,...extra});
     const blob=payload instanceof Blob,form=payload instanceof FormData;
-    const r=await fetch(url,{method:'POST',credentials:'omit',redirect:'error',headers:{'X-Studio':token,...(form?{}:{'Content-Type':blob?payload.type:'application/json'})},body:blob||form?payload:JSON.stringify(payload),signal:AbortSignal.timeout(op==='museCreate'?630000:op.startsWith('muse')&&op!=='museState'?140000:['render','capture','captureUpload'].includes(op)?120000:20000)})
+    const r=await fetch(url,{method:'POST',credentials:'omit',redirect:'error',headers:{'X-Studio':token,...(form?{}:{'Content-Type':blob?payload.type:'application/json'})},body:blob||form?payload:JSON.stringify(payload),signal:AbortSignal.timeout(['museCreate','museRetry'].includes(op)?630000:op.startsWith('muse')&&op!=='museState'?140000:['render','capture','captureUpload'].includes(op)?120000:20000)})
       .catch(()=>{throw Error('Mac inaccessible. Lance npm run studio sur le Mac et autorise le réseau local.');});
     if(r.status===403&&online&&!renew)return mac(op,who,id,payload,extra,true);
     if(!r.ok)throw Error((await r.json()).error||'Mac indisponible.');
